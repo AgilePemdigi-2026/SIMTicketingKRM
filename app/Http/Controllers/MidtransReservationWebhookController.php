@@ -41,6 +41,8 @@ class MidtransReservationWebhookController extends Controller
             'transaction_id',
             'transaction_status',
             'payment_type',
+            'currency',
+            'fraud_status',
         ];
 
         foreach ($requiredFields as $field) {
@@ -141,7 +143,10 @@ class MidtransReservationWebhookController extends Controller
                 && ($data['transaction_id'] ?? null) === $payload['transaction_id']
                 && ($data['transaction_status'] ?? null) === $payload['transaction_status']
                 && (string) ($data['gross_amount'] ?? null) === (string) $payload['gross_amount']
-                && (string) ($data['status_code'] ?? null) === (string) $payload['status_code'];
+                && ($data['payment_type'] ?? null) === 'qris'
+                && ($data['currency'] ?? null) === $payload['currency']
+                && ($data['fraud_status'] ?? null) === $payload['fraud_status'];
+
         } catch (Throwable) {
             return false;
         }

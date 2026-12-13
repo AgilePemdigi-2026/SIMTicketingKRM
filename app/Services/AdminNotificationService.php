@@ -16,6 +16,8 @@ class AdminNotificationService
         'reservation_created' => 'Reservasi fasilitas baru',
         'reservation_payment_confirmed' => 'Pembayaran reservasi berhasil',
         'reschedule_requested' => 'Pengajuan reschedule baru',
+        'reservation_payment_received_unconfirmed'
+            => 'Pembayaran reservasi perlu tindak lanjut',
     ];
 
     public function query(User $user): Builder

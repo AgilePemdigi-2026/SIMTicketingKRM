@@ -41,12 +41,12 @@ class FacilityReservationPaymentService
                     ->lockForUpdate()
                     ->firstOrFail();
 
-                // Reservasi yang ditolak atau dibatalkan
-                // tidak boleh disiapkan untuk pembayaran.
+                // Reservasi yang sudah ditolak, dibatalkan,
+                // atau kedaluwarsa tidak boleh dibayar.
                 abort_if(
                     in_array(
                         $reservation->administrative_status,
-                        ['cancelled', 'rejected'],
+                        ['cancelled', 'rejected', 'expired'],
                         true
                     ),
                     409,

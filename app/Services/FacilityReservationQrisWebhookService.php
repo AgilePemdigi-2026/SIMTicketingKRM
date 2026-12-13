@@ -6,6 +6,7 @@ use App\Models\FacilityReservation;
 use App\Models\FacilityReservationPayment;
 use App\Models\FacilityReservationPaymentAttempt;
 use App\Support\TicketPurchaseDatabase;
+use Illuminate\Database\Connection;
 
 class FacilityReservationQrisWebhookService
 {
@@ -29,14 +30,45 @@ class FacilityReservationQrisWebhookService
         );
 
         abort_unless(
-            ($payload['currency'] ?? 'IDR') === 'IDR',
+            ($payload['currency'] ?? null) === 'IDR',
             422,
             'Mata uang tidak sesuai.'
         );
 
-        $referenceId = $payload['order_id'];
-        $providerId = $payload['transaction_id'];
-        $status = $payload['transaction_status'];
+        $referenceId = $payload['order_id'] ?? null;
+        $providerId = $payload['transaction_id'] ?? null;
+        $status = $payload['transaction_status'] ?? null;
+
+        abort_unless(
+            is_string($referenceId) && trim($referenceId) !== '',
+            422,
+            'Referensi pembayaran tidak valid.'
+        );
+
+        abort_unless(
+            is_string($providerId) && trim($providerId) !== '',
+            422,
+            'ID transaksi pembayaran tidak valid.'
+        );
+
+        abort_unless(
+            is_string($status) &&
+            in_array($status, [
+                'pending',
+                'settlement',
+                'expire',
+                'deny',
+                'cancel',
+            ], true),
+            422,
+            'Status transaksi tidak valid.'
+        );
+
+        abort_unless(
+            array_key_exists('gross_amount', $payload),
+            422,
+            'Nominal pembayaran tidak tersedia.'
+        );
 
         // Cari transaksi di tabel pembayaran reservasi,
         // bukan tabel pembayaran tiket.
@@ -46,14 +78,17 @@ class FacilityReservationQrisWebhookService
 
         $payment = $attempt->payment()->firstOrFail();
 
-        $this->database->connection()->transaction(
-            function () use (
-                $attempt,
-                $payment,
-                $payload,
-                $providerId,
-                $status
-            ) {
+        $connection = $this->database->connection();
+
+        $connection->transaction(
+                function () use (
+                    $connection,
+                    $attempt,
+                    $payment,
+                    $payload,
+                    $providerId,
+                    $status
+                ) {
                 // Lock berurutan untuk menjaga konsistensi.
                 $reservation = FacilityReservation::query()
                     ->whereKey($payment->facility_reservation_id)
@@ -168,9 +203,8 @@ class FacilityReservationQrisWebhookService
                     'Status pembayaran tidak valid.'
                 );
 
-                abort_if(
-                    isset($payload['fraud_status'])
-                        && $payload['fraud_status'] !== 'accept',
+                abort_unless(
+                    ($payload['fraud_status'] ?? null) === 'accept',
                     422,
                     'Status keamanan transaksi tidak valid.'
                 );
@@ -183,33 +217,100 @@ class FacilityReservationQrisWebhookService
 
                 $paidAt = now();
 
-                // Konfirmasi percobaan pembayaran.
+                // Simpan status sebelum settlement.
+                $previousStatus = $lockedPayment->status;
+                $previousAdministrativeStatus = $reservation->administrative_status;
+
+                // Settlement Midtrans benar-benar diterima.
+                // Status pembayaran dan attempt tetap harus dicatat lunas.
                 $lockedAttempt->update([
                     'status' => 'paid',
                     'provider_payment_id' => $providerId,
                     'paid_at' => $paidAt,
                 ]);
 
-                // Snapshot status pembayaran sebelum konfirmasi.
-                $previousStatus = $lockedPayment->status;
-
-                // Konfirmasi pembayaran reservasi.
                 $lockedPayment->update([
                     'status' => 'paid',
                     'paid_at' => $paidAt,
                 ]);
 
-                // Audit log pembayaran reservasi otomatis.
+                // Tentukan apakah reservasi masih boleh dikonfirmasi.
+                $reservationCanBeConfirmed = in_array(
+                    $previousAdministrativeStatus,
+                    ['approved', 'confirmed'],
+                    true
+                );
+
+                $followUpReason = match ($previousAdministrativeStatus) {
+                    'expired' => 'Reservasi telah kedaluwarsa.',
+                    'cancelled' => 'Reservasi telah dibatalkan.',
+                    'rejected' => 'Reservasi telah ditolak.',
+                    default => null,
+                };
+
+                if ($previousAdministrativeStatus === 'pending') {
+
+                    // Periksa apakah batas waktu pembayaran masih berlaku.
+                    if ($reservation->capacity_hold_until?->isFuture()) {
+
+                        // Periksa ulang kapasitas sebelum konfirmasi.
+                        if ($this->hasCapacityForReservation(
+                            $connection,
+                            $reservation
+                        )) {
+
+                            $reservation->update([
+                                'administrative_status' => 'confirmed',
+                            ]);
+
+                            $reservationCanBeConfirmed = true;
+
+                        } else {
+
+                            // Pembayaran tetap lunas, tetapi reservasi
+                            // tidak dikonfirmasi otomatis.
+                            $followUpReason = 'Kapasitas sesi tidak lagi mencukupi.';
+                        }
+
+                    } else {
+
+                        // Jangan mengaktifkan kembali reservasi
+                        // yang masa capacity hold-nya sudah habis.
+                        $reservation->update([
+                            'administrative_status' => 'expired',
+                        ]);
+
+                        $followUpReason = 'Batas waktu pembayaran telah berakhir.';
+                    }
+                }
+
+                // Pembayaran masuk tetapi reservasi tidak dapat
+                // dikonfirmasi otomatis harus ditindaklanjuti Admin.
+                $requiresFollowUp = ! $reservationCanBeConfirmed;
+
+                $action = $requiresFollowUp
+                    ? 'reservation_payment_received_unconfirmed'
+                    : 'reservation_payment_confirmed';
+
+                $description = $requiresFollowUp
+                    ? 'Pembayaran QRIS berhasil diterima, tetapi reservasi tidak dikonfirmasi otomatis. Status reservasi: '
+                        . $reservation->administrative_status
+                        . '. '
+                        . ($followUpReason ?? 'Status reservasi tidak memungkinkan konfirmasi otomatis.')
+                        . ' Perlu tindak lanjut Admin.'
+                    : 'Pembayaran QRIS reservasi berhasil dikonfirmasi oleh sistem.';
+
+                // Catat seluruh perubahan pembayaran dan reservasi.
                 app(AuditLogService::class)->record(
                     actor: null,
                     module: 'Reservasi',
-                    action: 'reservation_payment_confirmed',
-                    description: 'Pembayaran QRIS reservasi berhasil dikonfirmasi oleh sistem.',
+                    action: $action,
+                    description: $description,
                     subjectType: 'FacilityReservationPayment',
                     subjectId: $lockedPayment->getKey(),
                     oldValues: [
                         'status' => $previousStatus,
-                        'administrative_status' => $reservation->administrative_status,
+                        'administrative_status' => $previousAdministrativeStatus,
                     ],
                     newValues: [
                         'status' => $lockedPayment->status,
@@ -219,12 +320,74 @@ class FacilityReservationQrisWebhookService
                         'administrative_status' => $reservation->administrative_status,
                     ]
                 );
-
-                // Status administratif reservasi tidak
-                // diubah otomatis menjadi approved.
             },
             3
         );
+    }
+
+    /**
+     * Memeriksa ulang kapasitas sesi ketika settlement diterima.
+     *
+     * Lock fasilitas dan sesi menggunakan urutan yang sama
+     * dengan FacilityReservationService untuk mencegah
+     * pemesanan bersamaan melebihi kapasitas.
+     */
+    private function hasCapacityForReservation(
+        Connection $connection,
+        FacilityReservation $reservation
+    ): bool {
+
+        // Lock fasilitas terlebih dahulu.
+        $facility = $connection->table('fasilitas')
+            ->where('id_fasilitas', $reservation->id_fasilitas)
+            ->lockForUpdate()
+            ->first();
+
+        if (!$facility) {
+            return false;
+        }
+
+        // Kemudian lock sesi.
+        $session = $connection->table('sesi_fasilitas')
+            ->where('id_sesi', $reservation->id_sesi)
+            ->where('id_fasilitas', $reservation->id_fasilitas)
+            ->lockForUpdate()
+            ->first();
+
+        if (!$session) {
+            return false;
+        }
+
+        // Hitung reservasi lain yang masih menggunakan kapasitas.
+        // Reservasi yang sedang diproses dikecualikan.
+        $occupied = $connection->table('facility_reservations')
+            ->where('id_sesi', $session->id_sesi)
+            ->whereDate(
+                'visit_date',
+                $reservation->visit_date->toDateString()
+            )
+            ->where('id', '!=', $reservation->getKey())
+            ->whereNotIn('administrative_status', [
+                'cancelled',
+                'rejected',
+            ])
+            ->where(function ($query) {
+                $query->whereIn('administrative_status', [
+                    'approved',
+                    'confirmed',
+                ])->orWhere(
+                    'capacity_hold_until',
+                    '>',
+                    now()
+                );
+            })
+            ->sum('participant_count');
+
+        // Kapasitas harus cukup untuk reservasi ini
+        // ditambah seluruh reservasi lainnya.
+        return (
+            (int) $occupied + (int) $reservation->participant_count
+        ) <= (int) $facility->kapasitas_fasilitas;
     }
 
     private function normalizeAmount(mixed $value): ?string

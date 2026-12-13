@@ -153,17 +153,28 @@
                                     </a>
 
                                     <form
-                                        action="{{ route('admin.wahana.destroy', $item->id_wahana) }}"
+                                        action="{{ route('admin.wahana.toggle-status', $item->id_wahana) }}"
                                         method="POST"
-                                        onsubmit="return confirm('Yakin ingin menghapus wahana ini?')"
+                                        onsubmit="return confirm('Yakin ingin mengubah status wahana ini?')"
                                     >
                                         @csrf
-                                        @method('DELETE')
+                                        @method('PATCH')
 
-                                        <button type="submit"
-                                                class="border border-[#E9CCBC] px-3 py-2 font-medium text-[#B65B36] transition hover:bg-[#FFF2ED]">
-                                            Hapus
-                                        </button>
+                                        @if ($item->status_aktif == 1)
+                                            <button
+                                                type="submit"
+                                                class="border border-[#E9CCBC] px-3 py-2 font-medium text-[#B65B36] transition hover:bg-[#FFF2ED]"
+                                            >
+                                                Nonaktifkan
+                                            </button>
+                                        @else
+                                            <button
+                                                type="submit"
+                                                class="border border-[#CBD9CF] px-3 py-2 font-medium text-[#355D47] transition hover:bg-[#EAF2EC]"
+                                            >
+                                                Aktifkan
+                                            </button>
+                                        @endif
                                     </form>
 
                                 </div>

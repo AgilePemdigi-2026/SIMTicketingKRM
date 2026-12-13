@@ -9,24 +9,25 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use App\Models\FacilityReservation;
+use App\Models\TicketOrder;
 
 class UserManagementController extends Controller
 {
     public function index(Request $request)
     {
         $request->validate([
-    'status' => ['nullable', 'in:0,1'],
-    'activity_date' => ['nullable', 'date'],
-    'search' => ['nullable', 'string', 'max:100'],
-]);
-        $tab = $request->input('tab', 'wisatawan');
+            'tab' => ['nullable', Rule::in(['wisatawan', 'petugas', 'admin'])],
+            'status' => ['nullable', 'in:0,1'],
+            'activity_date' => ['nullable', 'date'],
+            'search' => ['nullable', 'string', 'max:100'],
+        ]);
 
-        if (!in_array($tab, ['wisatawan', 'petugas'])) {
-            $tab = 'wisatawan';
-        }
+        $tab = $request->input('tab', 'wisatawan');
 
         $jumlahWisatawan = User::where('role', 'wisatawan')->count();
         $jumlahPetugas = User::where('role', 'petugas')->count();
+        $jumlahAdmin = User::where('role', 'admin')->count();
 
         $query = User::query()
             ->where('role', $tab)
@@ -73,8 +74,56 @@ class UserManagementController extends Controller
             'pengguna',
             'tab',
             'jumlahWisatawan',
-            'jumlahPetugas'
+            'jumlahPetugas',
+            'jumlahAdmin'
         ));
+    }
+
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => [
+                'required',
+                'email',
+                'max:255',
+                Rule::unique('users', 'email'),
+            ],
+            'phone' => [
+                'nullable',
+                'string',
+                'max:20',
+                Rule::unique('users', 'phone'),
+            ],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $user = User::create([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'phone' => $validated['phone'] ?? null,
+            'password' => $validated['password'],
+            'role' => 'petugas',
+            'is_active' => true,
+        ]);
+
+        app(AuditLogService::class)->record(
+            Auth::user(),
+            'manajemen_pengguna',
+            'create_staff',
+            'Membuat akun petugas ' . $user->name,
+            User::class,
+            $user->id,
+            [],
+            [
+                'role' => 'petugas',
+                'is_active' => true,
+            ]
+        );
+
+        return redirect()
+            ->route('admin.pengguna.index', ['tab' => 'petugas'])
+            ->with('success', 'Akun Petugas berhasil dibuat.');
     }
 
     public function show(User $user)
@@ -84,37 +133,20 @@ class UserManagementController extends Controller
 
     public function updateRole(Request $request, User $user)
     {
-        if (
-    $user->role === 'admin' &&
-    $user->is_active &&
-    $validated['role'] !== 'admin' &&
-    User::where('role', 'admin')
-        ->where('is_active', true)
-        ->count() <= 1
-) {
-    return back()->with(
-        'error',
-        'Admin aktif terakhir tidak dapat diubah role-nya.'
-    );
-}
+        // Akun Admin tidak dikelola melalui menu ini.
+        if ($user->role === 'admin') {
+            return back()->with(
+                'error',
+                'Akun Admin tidak dikelola melalui menu Manajemen Pengguna.'
+            );
+        }
 
         $validated = $request->validate([
             'role' => [
                 'required',
-                Rule::in(['admin', 'petugas', 'wisatawan']),
+                Rule::in(['petugas', 'wisatawan']),
             ],
         ]);
-
-        if (
-            $user->role === 'admin' &&
-            $validated['role'] !== 'admin' &&
-            User::where('role', 'admin')->count() <= 1
-        ) {
-            return back()->with(
-                'error',
-                'Role admin terakhir tidak dapat diubah.'
-            );
-        }
 
         $oldRole = $user->role;
 
@@ -123,54 +155,56 @@ class UserManagementController extends Controller
         ]);
 
         app(AuditLogService::class)->record(
-    Auth::user(),
-    'manajemen_pengguna',
-    'update_role',
-    'Mengubah role pengguna ' . $user->name,
-    User::class,
-    $user->id,
-    ['role' => $oldRole],
-    ['role' => $user->role]
-);
+            Auth::user(),
+            'manajemen_pengguna',
+            'update_role',
+            'Mengubah role pengguna ' . $user->name,
+            User::class,
+            $user->id,
+            ['role' => $oldRole],
+            ['role' => $user->role]
+        );
 
-        return back()->with('success', 'Role pengguna berhasil diperbarui.');
+        return back()->with(
+            'success',
+            'Role pengguna berhasil diperbarui.'
+        );
     }
 
     public function updateStatus(User $user)
     {
-        if ($user->id === Auth::id()) {
-            return back()->with('error', 'Anda tidak dapat menonaktifkan akun sendiri.');
-        }
-
-        if (
-            $user->role === 'admin' &&
-            $user->is_active &&
-            User::where('role', 'admin')
-                ->where('is_active', true)
-                ->count() <= 1
-        ) {
+        // Akun Admin tidak dikelola melalui menu ini.
+        if ($user->role === 'admin') {
             return back()->with(
                 'error',
-                'Admin aktif terakhir tidak dapat dinonaktifkan.'
+                'Akun Admin tidak dikelola melalui menu Manajemen Pengguna.'
+            );
+        }
+
+        if ($user->id === Auth::id()) {
+            return back()->with(
+                'error',
+                'Anda tidak dapat menonaktifkan akun sendiri.'
             );
         }
 
         $oldStatus = $user->is_active;
 
-$user->update([
-    'is_active' => !$oldStatus,
-]);
+        $user->update([
+            'is_active' => !$oldStatus,
+        ]);
 
-app(AuditLogService::class)->record(
-    Auth::user(),
-    'manajemen_pengguna',
-    'update_status',
-    'Mengubah status akun pengguna ' . $user->name,
-    User::class,
-    $user->id,
-    ['is_active' => $oldStatus],
-    ['is_active' => $user->is_active]
-);
+        app(AuditLogService::class)->record(
+            Auth::user(),
+            'manajemen_pengguna',
+            'update_status',
+            'Mengubah status akun pengguna ' . $user->name,
+            User::class,
+            $user->id,
+            ['is_active' => $oldStatus],
+            ['is_active' => $user->is_active]
+        );
+
         return back()->with(
             'success',
             $user->is_active
@@ -178,4 +212,49 @@ app(AuditLogService::class)->record(
                 : 'Akun pengguna berhasil dinonaktifkan.'
         );
     }
+
+    private function hasActiveTransactions(User $user): bool
+    {
+        $today = now('Asia/Jakarta')->toDateString();
+
+        // Pesanan tiket yang belum selesai dibayar
+        // atau sudah lunas tetapi tanggal kunjungannya belum lewat.
+        $hasActiveTicketOrder = TicketOrder::query()
+            ->where('user_id', $user->getKey())
+            ->whereDate('visit_date', '>=', $today)
+            ->where(function ($query) {
+                $query->where('status', 'pending_payment')
+                    ->orWhereHas('payment', function ($payment) {
+                        $payment->whereIn('status', [
+                            'pending',
+                            'under_review',
+                            'rejected',
+                            'paid',
+                        ]);
+                    });
+            })
+            ->exists();
+
+        if ($hasActiveTicketOrder) {
+            return true;
+        }
+
+        // Reservasi fasilitas yang masih aktif.
+        $hasActiveReservation = FacilityReservation::query()
+            ->where('user_id', $user->getKey())
+            ->whereDate('visit_date', '>=', $today)
+            ->where(function ($query) {
+                $query->whereIn('administrative_status', [
+                    'approved',
+                    'confirmed',
+                ])->orWhere(function ($pending) {
+                    $pending->where('administrative_status', 'pending')
+                        ->where('capacity_hold_until', '>', now('Asia/Jakarta'));
+                });
+            })
+            ->exists();
+
+        return $hasActiveReservation;
+    }
+
 }

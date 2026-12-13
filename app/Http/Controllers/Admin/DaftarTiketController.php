@@ -102,12 +102,30 @@ class DaftarTiketController extends Controller
         ]);
     }
 
-    public function destroy(DaftarTiket $daftarTiket)
+    public function toggleStatus(Request $request, DaftarTiket $daftarTiket)
     {
-        $daftarTiket->delete();
+        $validated = $request->validate([
+            'status_aktif' => ['required', 'integer', 'in:0,1'],
+        ]);
+
+        DB::transaction(function () use ($daftarTiket, $validated) {
+            $lockedTiket = DaftarTiket::query()
+                ->whereKey($daftarTiket->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $lockedTiket->update([
+                'status_aktif' => (int) $validated['status_aktif'],
+            ]);
+        });
+
+        $status = (int) $validated['status_aktif'] === 1
+            ? 'diaktifkan'
+            : 'dinonaktifkan';
 
         return redirect()
             ->route('admin.daftar-tiket.index')
-            ->with('success', 'Data tiket berhasil dihapus.');
+            ->with('success', "Tiket berhasil {$status}.");
     }
+
 }

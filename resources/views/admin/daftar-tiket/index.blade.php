@@ -159,21 +159,26 @@
                                     >
                                         Edit
                                     </a>
-
-                                    {{-- HAPUS --}}
+                                    {{-- TOGGLE STATUS --}}
                                     <form
-                                        action="{{ route('admin.daftar-tiket.destroy', $item->id_tiket) }}"
+                                        action="{{ route('admin.daftar-tiket.toggle-status', $item->id_tiket) }}"
                                         method="POST"
-                                        onsubmit="return confirm('Yakin ingin menghapus tiket ini?')"
+                                        onsubmit="return confirm('Yakin ingin {{ $item->status_aktif == 1 ? 'menonaktifkan' : 'mengaktifkan' }} tiket ini?')"
                                     >
                                         @csrf
-                                        @method('DELETE')
+                                        @method('PATCH')
+
+                                        <input
+                                            type="hidden"
+                                            name="status_aktif"
+                                            value="{{ $item->status_aktif == 1 ? 0 : 1 }}"
+                                        >
 
                                         <button
                                             type="submit"
-                                            class="inline-flex min-h-9 items-center justify-center border border-[#E9CCBC] px-3 py-2 font-medium text-[#B65B36] transition hover:bg-[#FFF2ED]"
+                                            class="inline-flex min-h-9 items-center justify-center border border-[#CBD9CF] px-3 py-2 font-medium text-[#355D47] transition hover:bg-[#EAF2EC]"
                                         >
-                                            Hapus
+                                            {{ $item->status_aktif == 1 ? 'Nonaktifkan' : 'Aktifkan' }}
                                         </button>
                                     </form>
 

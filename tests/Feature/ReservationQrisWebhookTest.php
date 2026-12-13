@@ -127,9 +127,9 @@ class ReservationQrisWebhookTest extends PostgresTicketTestCase
         $this->assertNotNull($payment->fresh()->paid_at);
         $this->assertNotNull($attempt->fresh()->paid_at);
 
-        // Lunas bukan berarti disetujui Admin.
+        // Pembayaran lunas membuat reservasi berstatus Terjadwal.
         $this->assertSame(
-            'pending',
+            'confirmed',
             $reservation->fresh()->administrative_status
         );
     }

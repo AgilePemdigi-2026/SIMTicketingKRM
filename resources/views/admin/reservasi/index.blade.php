@@ -3,71 +3,18 @@
 @section('title', 'Manajemen Reservasi - Kebun Raya Mangrove')
 
 @section('content')
-@php
-    $reservasi = [
-        [
-            'invoice' => 'INV-2026-0047',
-            'fasilitas' => 'Indoor / Auditorium',
-            'pemesan' => 'PT. Cahaya Nusantara',
-            'tanggal' => '05 Okt 2026',
-            'tanggalFilter' => '2026-10-05',
-            'jam' => '10.00–13.00',
-            'total' => 1500000,
-            'pembayaran' => 'Lunas',
-            'status' => 'Terjadwal'
-        ],
-        [
-            'invoice' => 'INV-2026-0031',
-            'fasilitas' => 'Area Outdoor',
-            'pemesan' => 'SMA Negeri 1 Surabaya',
-            'tanggal' => '01 Sep 2026',
-            'tanggalFilter' => '2026-09-01',
-            'jam' => 'Seharian',
-            'total' => 800000,
-            'pembayaran' => 'Lunas',
-            'status' => 'Terjadwal'
-        ],
-        [
-            'invoice' => 'INV-2026-0036',
-            'fasilitas' => 'Area Outdoor',
-            'pemesan' => 'Komunitas Mangrove Jaya',
-            'tanggal' => '06 Sep 2026',
-            'tanggalFilter' => '2026-09-06',
-            'jam' => 'Seharian',
-            'total' => 800000,
-            'pembayaran' => 'Lunas',
-            'status' => 'Terjadwal'
-        ],
-        [
-            'invoice' => 'INV-2026-0040',
-            'fasilitas' => 'Area Pre-wedding',
-            'pemesan' => 'Keluarga Hartono',
-            'tanggal' => '10 Sep 2026',
-            'tanggalFilter' => '2026-09-10',
-            'jam' => '06.00–10.00',
-            'total' => 2000000,
-            'pembayaran' => 'Lunas',
-            'status' => 'Terjadwal'
-        ],
-        [
-            'invoice' => 'INV-2026-0019',
-            'fasilitas' => 'Pujasera / Food Court',
-            'pemesan' => 'CV. Rasa Nusantara',
-            'tanggal' => '14 Sep 2026',
-            'tanggalFilter' => '2026-09-14',
-            'jam' => 'Seharian',
-            'total' => 300000,
-            'pembayaran' => 'Lunas',
-            'status' => 'Terjadwal'
-        ],
-    ];
 
-    $permintaan = [
-        ['invoice' => 'INV-2026-0036', 'pemesan' => 'Komunitas Mangrove Jaya', 'fasilitas' => 'Area Outdoor', 'lama' => '06 Sep 2026', 'baru' => '12 Sep 2026', 'alasan' => 'Jadwal acara komunitas bergeser', 'status' => 'Menunggu Persetujuan'],
-        ['invoice' => 'INV-2026-0040', 'pemesan' => 'Keluarga Hartono', 'fasilitas' => 'Area Pre-wedding', 'lama' => '10 Sep 2026', 'baru' => '17 Sep 2026', 'alasan' => 'Cuaca diperkirakan hujan', 'status' => 'Menunggu Persetujuan'],
-        ['invoice' => 'INV-2026-0019', 'pemesan' => 'CV. Rasa Nusantara', 'fasilitas' => 'Pujasera / Food Court', 'lama' => '07 Sep 2026', 'baru' => '14 Sep 2026', 'alasan' => 'Permintaan klien berubah', 'status' => 'Disetujui'],
-    ];
-@endphp
+@if (session('success'))
+    <div class="mb-4 border border-green-200 bg-green-50 p-3 text-sm text-green-800">
+        {{ session('success') }}
+    </div>
+@endif
+
+@if ($errors->any())
+    <div class="mb-4 border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        {{ $errors->first() }}
+    </div>
+@endif
 
 <div class="mx-auto max-w-[1500px]">
 
@@ -90,7 +37,7 @@
             id="toggleReschedule"
             class="border border-[#527A65] px-4 py-3 text-xs font-semibold text-[#174E38] transition hover:bg-[#E9F0EB]"
         >
-            Permintaan Reschedule (2)
+            Permintaan Reschedule ({{ count($permintaan) }})
         </button>
     </div>
 
@@ -102,7 +49,9 @@
             </h2>
 
             <div class="flex items-center gap-4">
-                <span class="text-base text-[#405A4D]">3 permintaan</span>
+                <span class="text-base text-[#405A4D]">
+                    {{ count($permintaan) }} permintaan
+                </span>
                 <button
                     type="button"
                     id="closeReschedule"
@@ -147,15 +96,45 @@
                                     </span>
                                 @endif
                             </td>
+
                             <td class="whitespace-nowrap px-3 py-3">
                                 @if ($item['status'] === 'Menunggu Persetujuan')
                                     <div class="flex gap-1">
-                                        <button type="button" class="border border-[#176B45] bg-[#064631] px-2 py-1 text-[10px] font-semibold text-white hover:bg-[#237052]">
-                                            Setujui
-                                        </button>
-                                        <button type="button" class="border border-[#E7B8B2] px-2 py-1 text-[10px] font-semibold text-[#B54D43] hover:bg-red-50">
-                                            Tolak
-                                        </button>
+
+                                        {{-- Tombol Setujui --}}
+                                        <form
+                                            method="POST"
+                                            action="{{ route('admin.reservasi.reschedule.approve', $item['id']) }}"
+                                            onsubmit="return confirm('Yakin ingin menyetujui pengajuan Reschedule ini?')"
+                                        >
+                                            @csrf
+                                            @method('PATCH')
+
+                                            <button
+                                                type="submit"
+                                                class="border border-[#176B45] bg-[#064631] px-2 py-1 text-[10px] font-semibold text-white hover:bg-[#237052]"
+                                            >
+                                                Setujui
+                                            </button>
+                                        </form>
+
+                                        {{-- Tombol Tolak --}}
+                                        <form
+                                            method="POST"
+                                            action="{{ route('admin.reservasi.reschedule.reject', $item['id']) }}"
+                                            onsubmit="return confirm('Yakin ingin menolak pengajuan Reschedule ini?')"
+                                        >
+                                            @csrf
+                                            @method('PATCH')
+
+                                            <button
+                                                type="submit"
+                                                class="border border-[#E7B8B2] px-2 py-1 text-[10px] font-semibold text-[#B54D43] hover:bg-red-50"
+                                            >
+                                                Tolak
+                                            </button>
+                                        </form>
+
                                     </div>
                                 @else
                                     <span class="text-[#819187]">-</span>
@@ -217,6 +196,7 @@
                     <option>Terjadwal</option>
                     <option>Selesai</option>
                     <option>Ditolak</option>
+                    <option>Kedaluwarsa</option>
                 </select>
             </label>
         </div>
@@ -247,7 +227,7 @@
                             data-pembayaran="{{ $item['pembayaran'] }}"
                             data-status="{{ $item['status'] }}">
                             <td class="whitespace-nowrap px-3 py-3">
-                                <a href="{{ route('admin.reservasi.preview.detail') }}" class="font-bold text-[#176B45] underline decoration-[#A5C4AD] underline-offset-2">
+                                <a href="{{ route('admin.reservasi.show', $item['id']) }}" class="font-bold text-[#176B45] underline decoration-[#A5C4AD] underline-offset-2">
                                     {{ $item['invoice'] }}
                                 </a>
                             </td>
@@ -263,13 +243,27 @@
                                     {{ $item['pembayaran'] }}
                                 </span>
                             </td>
+                            @php
+                                $statusClass = match ($item['status']) {
+                                    'Kedaluwarsa', 'Ditolak', 'Dibatalkan'
+                                        => 'border-red-200 bg-red-50 text-red-700',
+
+                                    'Selesai'
+                                        => 'border-blue-200 bg-blue-50 text-blue-700',
+
+                                    'Terjadwal'
+                                        => 'border-[#CDE2D2] bg-[#E0F1E5] text-[#217548]',
+
+                                    default
+                                        => 'border-amber-200 bg-amber-50 text-amber-700',
+                                };
+                            @endphp
+
+                            <span class="inline-block border px-2 py-1 text-[10px] font-semibold {{ $statusClass }}">
+                                {{ $item['status'] }}
+                            </span>
                             <td class="px-3 py-3">
-                                <span class="inline-block border border-[#CDE2D2] bg-[#E0F1E5] px-2 py-1 text-[10px] font-semibold text-[#217548]">
-                                    {{ $item['status'] }}
-                                </span>
-                            </td>
-                            <td class="px-3 py-3">
-                                <a href="{{ route('admin.reservasi.preview.detail') }}" class="inline-flex border border-[#CBD9CF] px-3 py-1.5 text-[10px] text-[#355D47] transition hover:bg-[#EAF2EC]">
+                                <a href="{{ route('admin.reservasi.show', $item['id']) }}" class="inline-flex border border-[#CBD9CF] px-3 py-1.5 text-[10px] text-[#355D47] transition hover:bg-[#EAF2EC]">
                                     Detail
                                 </a>
                             </td>

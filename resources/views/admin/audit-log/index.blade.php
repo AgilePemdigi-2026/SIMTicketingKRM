@@ -314,6 +314,8 @@
                                 'reservation_created' => 'Pembuatan Reservasi',
                                 'reservation_payment_confirmed' => 'Pembayaran Reservasi',
                                 'reschedule_requested' => 'Pengajuan Reschedule',
+                                'reservation_payment_received_unconfirmed'
+                                    => 'Pembayaran reservasi perlu tindak lanjut',
                                 default => ucfirst(str_replace('_', ' ', $log->action)),
                             };
 

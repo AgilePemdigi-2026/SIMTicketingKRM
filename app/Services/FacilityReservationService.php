@@ -33,8 +33,28 @@ class FacilityReservationService
                 ->first();
             abort_unless($session && (int) $session->status_aktif === 1, 404, 'Sesi tidak aktif.');
 
-            $visitDate = Carbon::createFromFormat('Y-m-d', $data['tanggal'])->startOfDay();
-            abort_if($visitDate->lt(today()), 422, 'Tanggal kunjungan sudah lewat.');
+            $visitDate = Carbon::createFromFormat(
+                'Y-m-d',
+                $data['tanggal']
+            )->startOfDay();
+
+            abort_if(
+                $visitDate->lt(today()),
+                422,
+                'Tanggal kunjungan sudah lewat.'
+            );
+
+            if ($visitDate->isToday()) {
+                $sessionStart = Carbon::parse(
+                    $visitDate->toDateString() . ' ' . $session->jam_mulai
+                );
+
+                abort_if(
+                    $sessionStart->lte(now()),
+                    422,
+                    'Sesi kunjungan pada jam tersebut sudah dimulai atau berlalu.'
+                );
+            }
 
             $participants = (int) $data['jumlah_peserta'];
             abort_if($participants > (int) $facility->kapasitas_fasilitas, 422, 'Jumlah peserta melebihi kapasitas fasilitas.');
