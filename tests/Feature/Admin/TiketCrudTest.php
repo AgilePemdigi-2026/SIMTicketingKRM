@@ -183,17 +183,71 @@ class TiketCrudTest extends TestCase
         ]);
     }
 
-    public function test_admin_can_delete_ticket(): void
+    public function test_admin_can_deactivate_and_activate_ticket(): void
+    {
+        $admin = $this->admin();
+        $tiket = DaftarTiket::create($this->dataTiket([
+            'status_aktif' => 1,
+        ]));
+
+        // Menonaktifkan tiket.
+        $this->actingAs($admin)
+            ->patch(
+                route('admin.daftar-tiket.toggle-status', $tiket->id_tiket),
+                ['status_aktif' => 0]
+            )
+            ->assertRedirect(route('admin.daftar-tiket.index'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('daftar_tiket', [
+            'id_tiket' => $tiket->id_tiket,
+            'status_aktif' => 0,
+        ]);
+
+        // Mengaktifkan kembali tiket.
+        $this->patch(
+            route('admin.daftar-tiket.toggle-status', $tiket->id_tiket),
+            ['status_aktif' => 1]
+        )
+            ->assertRedirect(route('admin.daftar-tiket.index'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('daftar_tiket', [
+            'id_tiket' => $tiket->id_tiket,
+            'status_aktif' => 1,
+        ]);
+    }
+
+    public function test_ticket_status_rejects_invalid_value(): void
+    {
+        $admin = $this->admin();
+        $tiket = DaftarTiket::create($this->dataTiket([
+            'status_aktif' => 1,
+        ]));
+
+        $this->actingAs($admin)
+            ->patch(
+                route('admin.daftar-tiket.toggle-status', $tiket->id_tiket),
+                ['status_aktif' => 2]
+            )
+            ->assertSessionHasErrors('status_aktif');
+
+        $this->assertDatabaseHas('daftar_tiket', [
+            'id_tiket' => $tiket->id_tiket,
+            'status_aktif' => 1,
+        ]);
+    }
+
+    public function test_admin_cannot_delete_ticket_permanently(): void
     {
         $admin = $this->admin();
         $tiket = DaftarTiket::create($this->dataTiket());
 
-        $response = $this->actingAs($admin)
-            ->delete(route('admin.daftar-tiket.destroy', $tiket->id_tiket));
+        $this->actingAs($admin)
+            ->delete('/admin/daftar-tiket/'.$tiket->id_tiket)
+            ->assertStatus(405);
 
-        $response->assertRedirect(route('admin.daftar-tiket.index'));
-
-        $this->assertDatabaseMissing('daftar_tiket', [
+        $this->assertDatabaseHas('daftar_tiket', [
             'id_tiket' => $tiket->id_tiket,
         ]);
     }

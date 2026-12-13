@@ -338,11 +338,31 @@ Route::middleware('auth')->group(function () {
     ])->middleware('role:admin')
       ->name('admin.dashboard');
 
-    // TEMPORARY - Preview UI Manajemen Reservasi
+    // Redirect route preview lama ke halaman reservasi aktif.
     Route::get('/admin/reservasi-preview', function () {
-        return view('admin.reservasi.index');
+        return redirect()->route('admin.reservasi.index');
     })->middleware('role:admin')
     ->name('admin.reservasi.preview');
+
+    // Persetujuan Reschedule oleh Admin.
+    Route::patch(
+        '/reservasi/reschedule/{rescheduleRequest}/approve',
+        [
+            \App\Http\Controllers\Admin\ReservationController::class,
+            'approveReschedule',
+        ]
+    )->whereNumber('rescheduleRequest')
+    ->name('reservasi.reschedule.approve');
+
+    // Penolakan Reschedule oleh Admin.
+    Route::patch(
+        '/reservasi/reschedule/{rescheduleRequest}/reject',
+        [
+            \App\Http\Controllers\Admin\ReservationController::class,
+            'rejectReschedule',
+        ]
+    )->whereNumber('rescheduleRequest')
+    ->name('reservasi.reschedule.reject');
 
     // TEMPORARY - Preview UI Detail Reservasi
     Route::get('/admin/reservasi-preview/detail', function () {
@@ -352,6 +372,40 @@ Route::middleware('auth')->group(function () {
 
     // Master Data Admin
     Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function () {
+
+        // Manajemen Reservasi Admin.
+        Route::get('/reservasi', [
+            \App\Http\Controllers\Admin\ReservationController::class,
+            'index',
+        ])->name('reservasi.index');
+
+        // Detail reservasi berdasarkan ID.
+        Route::get('/reservasi/{reservation}', [
+            \App\Http\Controllers\Admin\ReservationController::class,
+            'show',
+        ])->whereNumber('reservation')
+        ->name('reservasi.show');
+
+        // Memperbarui status administratif reservasi.
+        Route::patch('/reservasi/{reservation}/status', [
+            \App\Http\Controllers\Admin\ReservationController::class,
+            'updateStatus',
+        ])->whereNumber('reservation')
+        ->name('reservasi.update-status');
+
+        // Persetujuan pengajuan Reschedule.
+        Route::patch('/reservasi/reschedule/{rescheduleRequest}/approve', [
+            \App\Http\Controllers\Admin\ReservationController::class,
+            'approveReschedule',
+        ])->whereNumber('rescheduleRequest')
+        ->name('reservasi.reschedule.approve');
+
+        // Penolakan pengajuan Reschedule.
+        Route::patch('/reservasi/reschedule/{rescheduleRequest}/reject', [
+            \App\Http\Controllers\Admin\ReservationController::class,
+            'rejectReschedule',
+        ])->whereNumber('rescheduleRequest')
+        ->name('reservasi.reschedule.reject');
 
         // Profil akun Admin.
         Route::get('/profile', [
@@ -441,12 +495,24 @@ Route::get('/monitoring-pendapatan/export/pdf', [
             ->whereNumber('auditLog')
             ->name('audit-log.show');
 
+        Route::patch('/wahana/{wahana}/toggle-status', [
+            AdminWahanaController::class,
+            'toggleStatus',
+        ])->whereNumber('wahana')
+        ->name('wahana.toggle-status');
+
         Route::resource('wahana', AdminWahanaController::class)
-            ->except(['show']);
+            ->except(['show', 'destroy']);
+
+        Route::patch('/daftar-tiket/{daftarTiket}/toggle-status', [
+            DaftarTiketController::class,
+            'toggleStatus',
+        ])->whereNumber('daftarTiket')
+            ->name('daftar-tiket.toggle-status');
 
         Route::resource('daftar-tiket', DaftarTiketController::class)
             ->parameters(['daftar-tiket' => 'daftarTiket'])
-            ->except(['show']);
+            ->except(['show', 'destroy']);
 
         Route::patch('/fasilitas/{fasilitas}/toggle-status', [
             FasilitasController::class,
@@ -455,7 +521,7 @@ Route::get('/monitoring-pendapatan/export/pdf', [
 
         Route::resource('fasilitas', FasilitasController::class)
             ->parameters(['fasilitas' => 'fasilitas'])
-            ->except(['show']);
+            ->except(['show', 'destroy']);
 
         // Manajemen Konten - Berita & Artikel
         Route::resource('konten-berita', KontenBeritaController::class)
@@ -500,6 +566,9 @@ Route::get('/monitoring-pendapatan/export/pdf', [
         // Manajemen Pengguna
         Route::get('/pengguna', [UserManagementController::class, 'index'])
             ->name('pengguna.index');
+
+        Route::post('/pengguna', [UserManagementController::class, 'store'])
+            ->name('pengguna.store');
 
         Route::get('/pengguna/{user}', [UserManagementController::class, 'show'])
             ->whereNumber('user')

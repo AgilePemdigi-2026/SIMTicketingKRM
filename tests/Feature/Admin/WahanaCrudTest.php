@@ -134,12 +134,12 @@ class WahanaCrudTest extends TestCase
         ]);
     }
 
-    public function test_admin_can_delete_wahana(): void
+    public function test_admin_can_deactivate_wahana(): void
     {
         $admin = $this->admin();
 
         $wahana = Wahana::create([
-            'nama_wahana' => 'Wahana Hapus',
+            'nama_wahana' => 'Wahana Test',
             'durasi' => 5,
             'jam_buka' => '09:00',
             'jam_tutup' => '17:00',
@@ -147,14 +147,36 @@ class WahanaCrudTest extends TestCase
             'status_aktif' => 1,
         ]);
 
-        $response = $this->actingAs($admin)->delete(
-            route('admin.wahana.destroy', $wahana->id_wahana)
-        );
+        $this->actingAs($admin)
+            ->patch(route('admin.wahana.toggle-status', $wahana->id_wahana))
+            ->assertRedirect(route('admin.wahana.index'));
 
-        $response->assertRedirect(route('admin.wahana.index'));
-
-        $this->assertDatabaseMissing('wahana', [
+        $this->assertDatabaseHas('wahana', [
             'id_wahana' => $wahana->id_wahana,
+            'status_aktif' => 0,
+        ]);
+    }
+
+    public function test_admin_can_reactivate_wahana(): void
+    {
+        $admin = $this->admin();
+
+        $wahana = Wahana::create([
+            'nama_wahana' => 'Wahana Test',
+            'durasi' => 5,
+            'jam_buka' => '09:00',
+            'jam_tutup' => '17:00',
+            'kapasitas' => 20,
+            'status_aktif' => 0,
+        ]);
+
+        $this->actingAs($admin)
+            ->patch(route('admin.wahana.toggle-status', $wahana->id_wahana))
+            ->assertRedirect(route('admin.wahana.index'));
+
+        $this->assertDatabaseHas('wahana', [
+            'id_wahana' => $wahana->id_wahana,
+            'status_aktif' => 1,
         ]);
     }
 }

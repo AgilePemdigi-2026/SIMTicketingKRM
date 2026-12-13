@@ -4,6 +4,7 @@ namespace Tests\Feature\Wisatawan;
 
 use App\Models\FacilityReservation;
 use Tests\Support\PostgresTicketTestCase;
+use App\Support\TicketPurchaseDatabase;
 
 class FacilityReservationControllerTest extends PostgresTicketTestCase
 {
@@ -117,6 +118,67 @@ class FacilityReservationControllerTest extends PostgresTicketTestCase
                 'id_sesi' => 2,
             ]))
             ->assertNotFound();
+
+        $this->assertDatabaseCount('facility_reservations', 0);
+    }
+
+    public function test_checkout_rejects_a_session_that_has_already_started_today(): void
+    {
+        $this->travelTo(today()->setTime(10, 0));
+
+        app(TicketPurchaseDatabase::class)->connection()
+            ->table('sesi_fasilitas')
+            ->where('id_sesi', 1)
+            ->update(['jam_mulai' => '09:00:00']);
+
+        $this->actingAs($this->account())
+            ->postJson(
+                route('wisatawan.reservasi.checkout'),
+                $this->reservationPayload([
+                    'tanggal' => today()->toDateString(),
+                ])
+            )
+            ->assertUnprocessable()
+            ->assertJsonPath(
+                'message',
+                'Sesi kunjungan pada jam tersebut sudah dimulai atau berlalu.'
+            );
+
+        $this->assertDatabaseCount('facility_reservations', 0);
+    }
+
+    public function test_checkout_accepts_a_session_that_has_not_started_today(): void
+    {
+        $this->travelTo(today()->setTime(8, 0));
+
+        app(TicketPurchaseDatabase::class)->connection()
+            ->table('sesi_fasilitas')
+            ->where('id_sesi', 1)
+            ->update(['jam_mulai' => '09:00:00']);
+
+        $this->actingAs($this->account())
+            ->postJson(
+                route('wisatawan.reservasi.checkout'),
+                $this->reservationPayload([
+                    'tanggal' => today()->toDateString(),
+                ])
+            )
+            ->assertCreated();
+
+        $this->assertDatabaseCount('facility_reservations', 1);
+    }
+
+    public function test_checkout_rejects_a_past_visit_date(): void
+    {
+        $this->actingAs($this->account())
+            ->postJson(
+                route('wisatawan.reservasi.checkout'),
+                $this->reservationPayload([
+                    'tanggal' => today()->subDay()->toDateString(),
+                ])
+            )
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['tanggal']);
 
         $this->assertDatabaseCount('facility_reservations', 0);
     }

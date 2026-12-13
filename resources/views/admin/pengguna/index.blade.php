@@ -32,6 +32,123 @@
         </div>
     @endif
 
+    @if (session('error'))
+        <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+            {{ session('error') }}
+        </div>
+    @endif
+
+    @if ($errors->any())
+        <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+            <p class="font-bold">Periksa kembali input:</p>
+            <ul class="mt-2 list-disc pl-5">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
+    @if ($tab === 'petugas')
+        <div class="rounded-xl border border-[#E0E9E2] bg-white p-5 shadow-sm">
+
+            <h3 class="mb-1 text-sm font-bold text-[#173F30]">
+                Tambah Akun Petugas
+            </h3>
+
+            <p class="mb-4 text-[10px] text-[#829188]">
+                Buat akun baru untuk petugas Kebun Raya Mangrove.
+            </p>
+
+            <form
+                action="{{ route('admin.pengguna.store') }}"
+                method="POST"
+                class="grid grid-cols-1 gap-4 md:grid-cols-2"
+            >
+                @csrf
+
+                <div>
+                    <label class="mb-2 block text-[10px] font-semibold">
+                        Nama Lengkap
+                    </label>
+                    <input
+                        type="text"
+                        name="name"
+                        value="{{ old('name') }}"
+                        required
+                        maxlength="255"
+                        class="h-10 w-full rounded-lg border border-[#DCE6DF] px-3 text-xs"
+                        placeholder="Nama petugas"
+                    >
+                </div>
+
+                <div>
+                    <label class="mb-2 block text-[10px] font-semibold">
+                        Email
+                    </label>
+                    <input
+                        type="email"
+                        name="email"
+                        value="{{ old('email') }}"
+                        required
+                        class="h-10 w-full rounded-lg border border-[#DCE6DF] px-3 text-xs"
+                        placeholder="petugas@email.com"
+                    >
+                </div>
+
+                <div>
+                    <label class="mb-2 block text-[10px] font-semibold">
+                        Nomor Telepon
+                    </label>
+                    <input
+                        type="text"
+                        name="phone"
+                        value="{{ old('phone') }}"
+                        class="h-10 w-full rounded-lg border border-[#DCE6DF] px-3 text-xs"
+                        placeholder="08xxxxxxxxxx"
+                    >
+                </div>
+
+                <div>
+                    <label class="mb-2 block text-[10px] font-semibold">
+                        Password
+                    </label>
+                    <input
+                        type="password"
+                        name="password"
+                        required
+                        minlength="8"
+                        class="h-10 w-full rounded-lg border border-[#DCE6DF] px-3 text-xs"
+                        placeholder="Minimal 8 karakter"
+                    >
+                </div>
+
+                <div>
+                    <label class="mb-2 block text-[10px] font-semibold">
+                        Konfirmasi Password
+                    </label>
+                    <input
+                        type="password"
+                        name="password_confirmation"
+                        required
+                        class="h-10 w-full rounded-lg border border-[#DCE6DF] px-3 text-xs"
+                        placeholder="Ulangi password"
+                    >
+                </div>
+
+                <div class="flex items-end">
+                    <button
+                        type="submit"
+                        class="rounded-lg bg-[#0B4936] px-5 py-2.5 text-[11px] font-semibold text-white hover:opacity-90"
+                    >
+                        + Tambah Petugas
+                    </button>
+                </div>
+
+            </form>
+        </div>
+    @endif
+
     {{-- FILTER PENGGUNA --}}
     <div class="rounded-xl border border-[#E0E9E2] bg-white p-5 shadow-sm">
 
@@ -48,7 +165,12 @@
                 <div class="relative">
 
                     <input
-                       class="h-10 w-full rounded-lg border border-[#DCE6DF] bg-[#FAFCFA] px-3 text-[11px] outline-none transition focus:border-[#6D9C7B] focus:bg-white">
+                        type="text"
+                        name="search"
+                        value="{{ request('search') }}"
+                        placeholder="Nama, email, atau nomor telepon"
+                        class="h-10 w-full rounded-lg border border-[#DCE6DF] bg-[#FAFCFA] px-3 text-[11px] outline-none transition focus:border-[#6D9C7B] focus:bg-white"
+                    >
                 </div>
             </div>
 
@@ -261,9 +383,6 @@
             Petugas
         </option>
 
-        <option value="admin" {{ $user->role === 'admin' ? 'selected' : '' }}>
-            Admin
-        </option>
     </select>
 </form>
 

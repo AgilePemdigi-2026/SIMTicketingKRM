@@ -100,6 +100,25 @@ class FasilitasController extends Controller
             ]);
         }
 
+        // Identifikasi sesi yang akan dihapus dari form.
+        $idSesiDihapus = $idSesiMilikFasilitas
+            ->diff($idSesiDikirim)
+            ->values();
+
+        // Jangan menghapus sesi yang sudah digunakan reservasi.
+        if ($idSesiDihapus->isNotEmpty()) {
+            $memilikiReservasi = DB::connection('pgsql')
+                ->table('facility_reservations')
+                ->whereIn('id_sesi', $idSesiDihapus->all())
+                ->exists();
+
+            if ($memilikiReservasi) {
+                throw ValidationException::withMessages([
+                    'sesi' => 'Sesi tidak dapat dihapus karena sudah digunakan dalam riwayat reservasi.',
+                ]);
+            }
+        }
+
         $fotoLama = $fasilitas->foto_fasilitas;
         $fotoBaru = null;
 
@@ -212,31 +231,6 @@ class FasilitasController extends Controller
             ->route('admin.fasilitas.index')
             ->with('success', $pesan);
     }
-
-    public function destroy(Fasilitas $fasilitas)
-    {
-        // Jangan menghapus fasilitas jika sudah memiliki reservasi.
-        // Pemeriksaan ini akan digunakan setelah relasi reservasi tersedia.
-        $fotoLama = $fasilitas->foto_fasilitas;
-
-        DB::transaction(function () use ($fasilitas) {
-            // Hapus semua sesi milik fasilitas ini terlebih dahulu.
-            $fasilitas->sesiFasilitas()->delete();
-
-            // Setelah sesi terhapus, hapus fasilitasnya.
-            $fasilitas->delete();
-        });
-
-        // Hapus file foto hanya setelah transaksi database berhasil.
-        if ($fotoLama && !str_starts_with($fotoLama, 'http')) {
-            Storage::disk('public')->delete($fotoLama);
-        }
-
-        return redirect()
-            ->route('admin.fasilitas.index')
-            ->with('success', 'Data fasilitas beserta seluruh sesinya berhasil dihapus.');
-    }
-
 
     private function validateFasilitas(Request $request): array
     {

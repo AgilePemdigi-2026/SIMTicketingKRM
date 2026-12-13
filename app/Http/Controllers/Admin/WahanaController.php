@@ -86,16 +86,22 @@ class WahanaController extends Controller
             ->with('success', 'Data wahana berhasil diperbarui.');
     }
 
-    public function destroy(Wahana $wahana)
+    public function toggleStatus(Wahana $wahana)
     {
-        $wahana->delete();
+        $newStatus = (int) $wahana->status_aktif === 1 ? 0 : 1;
 
-        if ($wahana->foto && !str_starts_with($wahana->foto, 'http')) {
-            Storage::disk('public')->delete($wahana->foto);
-        }
+        $wahana->update([
+            'status_aktif' => $newStatus,
+        ]);
 
         return redirect()
             ->route('admin.wahana.index')
-            ->with('success', 'Data wahana berhasil dihapus.');
+            ->with(
+                'success',
+                $newStatus === 1
+                    ? 'Wahana berhasil diaktifkan.'
+                    : 'Wahana berhasil dinonaktifkan.'
+            );
     }
+
 }

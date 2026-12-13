@@ -266,23 +266,48 @@ class FasilitasCrudTest extends TestCase
         ]);
     }
 
-    public function test_admin_can_delete_fasilitas_and_its_sessions(): void
+    public function test_admin_cannot_delete_fasilitas_permanently(): void
     {
         $admin = $this->admin();
         $fasilitas = $this->createFasilitas();
         $sesi = $this->createSesi($fasilitas);
 
-        $response = $this->actingAs($admin)
-            ->delete(route('admin.fasilitas.destroy', $fasilitas->id_fasilitas));
+        $this->actingAs($admin)
+            ->delete('/admin/fasilitas/'.$fasilitas->id_fasilitas)
+            ->assertStatus(405);
 
-        $response->assertRedirect(route('admin.fasilitas.index'));
-
-        $this->assertDatabaseMissing('fasilitas', [
+        $this->assertDatabaseHas('fasilitas', [
             'id_fasilitas' => $fasilitas->id_fasilitas,
         ]);
 
-        $this->assertDatabaseMissing('sesi_fasilitas', [
+        $this->assertDatabaseHas('sesi_fasilitas', [
             'id_sesi' => $sesi->id_sesi,
+        ]);
+    }
+
+    public function test_admin_can_reactivate_fasilitas_with_active_session(): void
+    {
+        $admin = $this->admin();
+
+        $fasilitas = $this->createFasilitas([
+            'status_fasilitas' => 0,
+        ]);
+
+        $this->createSesi($fasilitas, [
+            'status_aktif' => 1,
+        ]);
+
+        $this->actingAs($admin)
+            ->patch(route(
+                'admin.fasilitas.toggle-status',
+                $fasilitas->id_fasilitas
+            ))
+            ->assertRedirect(route('admin.fasilitas.index'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('fasilitas', [
+            'id_fasilitas' => $fasilitas->id_fasilitas,
+            'status_fasilitas' => 1,
         ]);
     }
 }
