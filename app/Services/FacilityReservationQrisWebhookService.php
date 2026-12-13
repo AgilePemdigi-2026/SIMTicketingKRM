@@ -190,14 +190,24 @@ class FacilityReservationQrisWebhookService
                     'paid_at' => $paidAt,
                 ]);
 
-                // Snapshot status pembayaran sebelum konfirmasi.
+                // Snapshot status sebelum konfirmasi pembayaran.
                 $previousStatus = $lockedPayment->status;
+                $previousAdministrativeStatus = $reservation->administrative_status;
 
                 // Konfirmasi pembayaran reservasi.
                 $lockedPayment->update([
                     'status' => 'paid',
                     'paid_at' => $paidAt,
                 ]);
+
+                // Pembayaran berhasil mengubah reservasi pending
+                // menjadi confirmed (Terjadwal).
+                // Status legacy approved/confirmed tetap dipertahankan.
+                if ($previousAdministrativeStatus === 'pending') {
+                    $reservation->update([
+                        'administrative_status' => 'confirmed',
+                    ]);
+                }
 
                 // Audit log pembayaran reservasi otomatis.
                 app(AuditLogService::class)->record(
@@ -209,7 +219,7 @@ class FacilityReservationQrisWebhookService
                     subjectId: $lockedPayment->getKey(),
                     oldValues: [
                         'status' => $previousStatus,
-                        'administrative_status' => $reservation->administrative_status,
+                        'administrative_status' => $previousAdministrativeStatus,
                     ],
                     newValues: [
                         'status' => $lockedPayment->status,
@@ -219,9 +229,6 @@ class FacilityReservationQrisWebhookService
                         'administrative_status' => $reservation->administrative_status,
                     ]
                 );
-
-                // Status administratif reservasi tidak
-                // diubah otomatis menjadi approved.
             },
             3
         );

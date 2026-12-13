@@ -294,30 +294,37 @@ class FacilityReservationAuditLogTest extends PostgresTicketTestCase
     }
 
     // RSV-AL-07: Settlement does not approve reservation.
-    public function test_payment_does_not_change_administrative_status(): void
+    public function test_payment_confirms_reservation_administrative_status(): void
     {
+        // Siapkan reservasi dan pembayaran pending.
         [$user, $reservation, $payment, $attempt] =
             $this->createPendingPayment();
 
+        // Simulasikan pembayaran berhasil.
         $this->settle($payment, $attempt);
 
+        // Ambil audit log pembayaran.
         $log = $this->paymentLogs($payment)->firstOrFail();
 
+        // Status reservasi berubah menjadi confirmed.
         $this->assertSame(
-            'pending',
+            'confirmed',
             $reservation->fresh()->administrative_status
         );
 
+        // Audit log mencatat status sebelum pembayaran.
         $this->assertSame(
             'pending',
             $log->old_values['administrative_status']
         );
 
+        // Audit log mencatat status setelah pembayaran.
         $this->assertSame(
-            'pending',
+            'confirmed',
             $log->new_values['administrative_status']
         );
     }
+
 
     // RSV-AL-08: Repeated settlement does not duplicate log.
     public function test_repeated_settlement_does_not_duplicate_log(): void

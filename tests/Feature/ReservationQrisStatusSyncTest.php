@@ -114,10 +114,9 @@ class ReservationQrisStatusSyncTest extends PostgresTicketTestCase
         $this->assertSame('paid', $payment->fresh()->status);
         $this->assertNotNull($payment->fresh()->paid_at);
 
-        // Pembayaran lunas tidak otomatis
-        // menyetujui reservasi secara administratif.
+        // Settlement berhasil membuat reservasi berstatus Terjadwal.
         $this->assertSame(
-            'pending',
+            'confirmed',
             $reservation->fresh()->administrative_status
         );
 
