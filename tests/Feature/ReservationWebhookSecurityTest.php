@@ -37,6 +37,7 @@ class ReservationWebhookSecurityTest extends TestCase
             'transaction_status' => 'settlement',
             'payment_type' => 'qris',
             'currency' => 'IDR',
+            'fraud_status' => 'accept',
         ];
 
         $data['signature_key'] = hash(

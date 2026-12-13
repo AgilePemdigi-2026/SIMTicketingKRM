@@ -344,26 +344,6 @@ Route::middleware('auth')->group(function () {
     })->middleware('role:admin')
     ->name('admin.reservasi.preview');
 
-    // Persetujuan Reschedule oleh Admin.
-    Route::patch(
-        '/reservasi/reschedule/{rescheduleRequest}/approve',
-        [
-            \App\Http\Controllers\Admin\ReservationController::class,
-            'approveReschedule',
-        ]
-    )->whereNumber('rescheduleRequest')
-    ->name('reservasi.reschedule.approve');
-
-    // Penolakan Reschedule oleh Admin.
-    Route::patch(
-        '/reservasi/reschedule/{rescheduleRequest}/reject',
-        [
-            \App\Http\Controllers\Admin\ReservationController::class,
-            'rejectReschedule',
-        ]
-    )->whereNumber('rescheduleRequest')
-    ->name('reservasi.reschedule.reject');
-
     // TEMPORARY - Preview UI Detail Reservasi
     Route::get('/admin/reservasi-preview/detail', function () {
         return view('admin.reservasi.show');
