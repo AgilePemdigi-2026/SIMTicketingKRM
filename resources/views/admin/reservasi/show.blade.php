@@ -7,7 +7,7 @@
     $reservationBadge = match ($reservation->administrative_status) {
         'confirmed', 'approved' => 'bg-green-100 text-green-800',
         'completed' => 'bg-blue-100 text-blue-800',
-        'rejected', 'cancelled' => 'bg-red-100 text-red-800',
+        'rejected', 'cancelled', 'expired' => 'bg-red-100 text-red-800',
         default => 'bg-amber-100 text-amber-800',
     };
 

@@ -142,7 +142,7 @@
                     <select
                         id="module"
                         name="module"
-                        class="h-10 w-full border border-[#CBD9CF] bg-white px-3 text-[11px] text-[#173D30] outline-none focus:border-[#527A65]"
+                        class="h-10 w-full align-top border border-[#CBD9CF] bg-white px-3 text-[11px] text-[#173D30] outline-none focus:border-[#527A65]"
                     >
 
                         <option value="">Semua Modul</option>
@@ -256,7 +256,7 @@
 
         <div tabindex="0" role="region" aria-label="Tabel data yang dapat digeser" class="min-w-0 max-w-full overflow-x-auto focus-visible:outline-2 focus-visible:outline-[#527A65]">
 
-            <table class="w-full min-w-[950px] table-fixed border-collapse text-left">
+            <table class="w-full min-w-[820px] table-fixed border-collapse text-left">
 
                 <colgroup>
                     <col style="width:15%">

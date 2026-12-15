@@ -31,7 +31,7 @@
         ])
 
         {{-- PANEL BERITA & ARTIKEL --}}
-        <div class="min-w-0 flex-1 border border-[#DCE5DE] bg-white p-5">
+        <div class="w-full min-w-0 flex-1 border border-[#DCE5DE] bg-white p-5">
 
             {{-- HEADER PANEL --}}
             <div class="mb-5 flex flex-wrap items-center justify-between gap-4 border-b border-[#E2E9E4] pb-5">

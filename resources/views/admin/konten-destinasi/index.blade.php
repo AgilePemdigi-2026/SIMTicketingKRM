@@ -31,7 +31,7 @@
         ])
 
         {{-- PANEL INFO DESTINASI --}}
-        <div class="min-w-0 flex-1 border border-[#DCE5DE] bg-white p-5 sm:p-6">
+        <div class="w-full min-w-0 flex-1 border border-[#DCE5DE] bg-white p-5 sm:p-6">
 
             <div class="mb-6 border-b border-[#E2E9E4] pb-5">
 

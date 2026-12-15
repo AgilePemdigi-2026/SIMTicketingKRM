@@ -399,7 +399,7 @@ class ReservationController extends Controller
             'pembayaran' => ['nullable', 'in:paid,unpaid'],
             'status' => [
                 'nullable',
-                'in:terjadwal,selesai,ditolak,menunggu',
+                'in:terjadwal,selesai,ditolak,menunggu,kedaluwarsa',
             ],
         ]);
 

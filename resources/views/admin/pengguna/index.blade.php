@@ -180,7 +180,7 @@
                 </label>
 
                 <select name="status"
-                        class="h-10 w-full rounded-lg border border-[#DCE6DF] bg-[#FAFCFA] px-3 text-[11px] outline-none transition focus:border-[#6D9C7B] focus:ring-2 focus:ring-[#6D9C7B]/10">
+                        class="h-10 w-full align-top rounded-lg border border-[#DCE6DF] bg-[#FAFCFA] px-3 text-[11px] outline-none transition focus:border-[#6D9C7B] focus:ring-2 focus:ring-[#6D9C7B]/10">
                     <option value="">Semua Status</option>
                     <option value="1" @selected(request('status') === '1')>Aktif</option>
                     <option value="0" @selected(request('status') === '0')>Nonaktif</option>
@@ -279,7 +279,7 @@
     {{-- TABEL --}}
     <div class="overflow-hidden rounded-xl border border-[#DCE5DF] bg-white shadow-sm">
         <div class="overflow-x-auto">
-            <table class="w-full min-w-[1000px] border-collapse text-left">
+            <table class="w-full min-w-[820px] border-collapse text-left">
 
                 <thead style="background-color: #E5F0E7;">
                     <tr class="text-[9px] font-bold uppercase tracking-[0.08em] text-[#718579]">

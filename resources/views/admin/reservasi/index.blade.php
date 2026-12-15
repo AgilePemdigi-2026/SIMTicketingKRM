@@ -77,7 +77,7 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-[#E3EAE5] text-[#405A4D]">
-                    @foreach ($permintaan as $item)
+                    @forelse ($permintaan as $item)
                         <tr class="hover:bg-[#F8FAF8]">
                             <td class="whitespace-nowrap px-3 py-3">{{ $item['invoice'] }}</td>
                             <td class="px-3 py-3">{{ $item['pemesan'] }}</td>
@@ -141,12 +141,13 @@
                                 @endif
                             </td>
                         </tr>
-                    @endforeach
-                    <tr id="emptyFilter" class="hidden">
-                        <td colspan="9" class="px-4 py-8 text-center text-sm text-gray-500">
-                            Tidak ada reservasi yang sesuai dengan filter.
-                        </td>
-                    </tr>    
+                    @empty
+                        <tr>
+                            <td colspan="8" class="px-4 py-6 text-center text-xs text-[#74877B]">
+                                Belum ada permintaan reschedule yang menunggu persetujuan.
+                            </td>
+                        </tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>
@@ -154,58 +155,84 @@
 
     {{-- FILTER RESERVASI --}}
     <section class="mb-3 border border-[#DCE5DE] bg-white px-4 py-4">
-        <div class="mb-4 flex items-center justify-between border-b border-[#E2E9E4] pb-3">
-            <h2 class="text-xs font-bold uppercase tracking-wide text-[#294B3C]">
-                Filter Reservasi
-            </h2>
-            <button type="button" id="resetFilter" class="text-[11px] text-[#35664C] hover:underline">
-                Reset Filter
-            </button>
-        </div>
+        <form method="GET" action="{{ route('admin.reservasi.index') }}">
+            <div class="mb-4 flex items-center justify-between border-b border-[#E2E9E4] pb-3">
+                <h2 class="text-xs font-bold uppercase tracking-wide text-[#294B3C]">
+                    Filter Reservasi
+                </h2>
+                <div class="flex items-center gap-3">
+                    <a href="{{ route('admin.reservasi.index') }}" class="text-[11px] text-[#35664C] hover:underline">
+                        Reset Filter
+                    </a>
+                    <button type="submit" class="border border-[#176B45] bg-[#064631] px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#237052]">
+                        Terapkan
+                    </button>
+                </div>
+            </div>
 
-        <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-            <label class="block text-[10px] font-semibold text-[#405A4D]">
-                Tanggal
-                <input id="filterTanggal" type="date" class="mt-2 block h-9 w-full border border-[#D5E0D8] bg-white px-3 text-xs font-normal text-[#405A4D] focus:border-[#527A65] focus:outline-none">
-            </label>
+            <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
+                <label class="block text-[10px] font-semibold text-[#405A4D]">
+                    Cari Invoice / Pemesan
+                    <input
+                        name="q"
+                        type="text"
+                        value="{{ request('q') }}"
+                        placeholder="No. Invoice, nama, fasilitas..."
+                        class="mt-2 block h-9 w-full border border-[#D5E0D8] bg-white px-3 text-xs font-normal text-[#405A4D] focus:border-[#527A65] focus:outline-none"
+                    >
+                </label>
 
-            <label class="block text-[10px] font-semibold text-[#405A4D]">
-                Jenis Fasilitas
-                <select id="filterFasilitas" class="mt-2 block h-9 w-full border border-[#D5E0D8] bg-white px-3 text-xs font-normal text-[#405A4D] focus:border-[#527A65] focus:outline-none">
-                    <option value="">Semua</option>
-                    <option>Indoor / Auditorium</option>
-                    <option>Area Outdoor</option>
-                    <option>Area Pre-wedding</option>
-                    <option>Pujasera / Food Court</option>
-                </select>
-            </label>
+                <label class="block text-[10px] font-semibold text-[#405A4D]">
+                    Tanggal
+                    <input
+                        id="filterTanggal"
+                        name="tanggal"
+                        type="date"
+                        value="{{ request('tanggal') }}"
+                        class="mt-2 block h-9 w-full border border-[#D5E0D8] bg-white px-3 text-xs font-normal text-[#405A4D] focus:border-[#527A65] focus:outline-none"
+                    >
+                </label>
 
-            <label class="block text-[10px] font-semibold text-[#405A4D]">
-                Status Pembayaran
-                <select id="filterPembayaran" class="mt-2 block h-9 w-full border border-[#D5E0D8] bg-white px-3 text-xs font-normal text-[#405A4D] focus:border-[#527A65] focus:outline-none">
-                    <option value="">Semua</option>
-                    <option>Lunas</option>
-                    <option>Belum Lunas</option>
-                </select>
-            </label>
+                <label class="block text-[10px] font-semibold text-[#405A4D]">
+                    Jenis Fasilitas
+                    <select id="filterFasilitas" name="fasilitas" class="mt-2 h-9 w-full border border-[#D5E0D8] bg-white px-3 text-xs font-normal text-[#405A4D] focus:border-[#527A65] focus:outline-none">
+                        <option value="">Semua</option>
+                        @foreach ($fasilitasOptions as $fasilitasName)
+                            <option value="{{ $fasilitasName }}" @selected(request('fasilitas') === $fasilitasName)>
+                                {{ $fasilitasName }}
+                            </option>
+                        @endforeach
+                    </select>
+                </label>
 
-            <label class="block text-[10px] font-semibold text-[#405A4D]">
-                Status Reservasi
-                <select id="filterStatus" class="mt-2 block h-9 w-full border border-[#D5E0D8] bg-white px-3 text-xs font-normal text-[#405A4D] focus:border-[#527A65] focus:outline-none">
-                    <option value="">Semua</option>
-                    <option>Terjadwal</option>
-                    <option>Selesai</option>
-                    <option>Ditolak</option>
-                    <option>Kedaluwarsa</option>
-                </select>
-            </label>
-        </div>
+                <label class="block text-[10px] font-semibold text-[#405A4D]">
+                    Status Pembayaran
+                    <select id="filterPembayaran" name="pembayaran" class="mt-2 h-9 w-full border border-[#D5E0D8] bg-white px-3 text-xs font-normal text-[#405A4D] focus:border-[#527A65] focus:outline-none">
+                        <option value="">Semua</option>
+                        <option value="paid" @selected(request('pembayaran') === 'paid')>Lunas</option>
+                        <option value="unpaid" @selected(request('pembayaran') === 'unpaid')>Belum Lunas</option>
+                    </select>
+                </label>
+
+                <label class="block text-[10px] font-semibold text-[#405A4D]">
+                    Status Reservasi
+                    <select id="filterStatus" name="status" class="mt-2 h-9 w-full border border-[#D5E0D8] bg-white px-3 text-xs font-normal text-[#405A4D] focus:border-[#527A65] focus:outline-none">
+                        <option value="">Semua</option>
+                        <option value="terjadwal" @selected(request('status') === 'terjadwal')>Terjadwal</option>
+                        <option value="selesai" @selected(request('status') === 'selesai')>Selesai</option>
+                        <option value="menunggu" @selected(request('status') === 'menunggu')>Menunggu Pembayaran</option>
+                        <option value="ditolak" @selected(request('status') === 'ditolak')>Ditolak</option>
+                        <option value="kedaluwarsa" @selected(request('status') === 'kedaluwarsa')>Kedaluwarsa</option>
+                    </select>
+                </label>
+            </div>
+        </form>
     </section>
 
     {{-- TABEL RESERVASI --}}
     <div class="overflow-hidden border border-[#DCE5DE] bg-white">
         <div class="overflow-x-auto">
-            <table class="w-full min-w-[1100px] border-collapse text-left text-[11px]">
+            <table class="w-full min-w-[820px] border-collapse text-left text-[11px]">
                 <thead class="bg-[#E9F0EB] text-[#4A695A]">
                     <tr class="uppercase tracking-wide">
                         <th class="px-3 py-3">No. Invoice</th>
@@ -220,12 +247,26 @@
                     </tr>
                 </thead>
                 <tbody id="reservasiTable" class="divide-y divide-[#E3EAE5] text-[#405A4D]">
-                    @foreach ($reservasi as $item)
-                        <tr class="reservation-row transition hover:bg-[#F8FAF8]"
-                            data-fasilitas="{{ $item['fasilitas'] }}"
-                            data-tanggal="{{ $item['tanggalFilter'] }}"
-                            data-pembayaran="{{ $item['pembayaran'] }}"
-                            data-status="{{ $item['status'] }}">
+                    @forelse ($reservasi as $item)
+                        @php
+                            $paymentClass = match ($item['pembayaran']) {
+                                'Lunas' => 'border-[#CDE2D2] bg-[#E0F1E5] text-[#217548]',
+                                'Kedaluwarsa', 'Gagal' => 'border-red-200 bg-red-50 text-red-700',
+                                default => 'border-amber-200 bg-amber-50 text-amber-700',
+                            };
+
+                            $statusClass = match ($item['status']) {
+                                'Kedaluwarsa', 'Ditolak', 'Dibatalkan'
+                                    => 'border-red-200 bg-red-50 text-red-700',
+                                'Selesai'
+                                    => 'border-blue-200 bg-blue-50 text-blue-700',
+                                'Terjadwal'
+                                    => 'border-[#CDE2D2] bg-[#E0F1E5] text-[#217548]',
+                                default
+                                    => 'border-amber-200 bg-amber-50 text-amber-700',
+                            };
+                        @endphp
+                        <tr class="reservation-row transition hover:bg-[#F8FAF8]">
                             <td class="whitespace-nowrap px-3 py-3">
                                 <a href="{{ route('admin.reservasi.show', $item['id']) }}" class="font-bold text-[#176B45] underline decoration-[#A5C4AD] underline-offset-2">
                                     {{ $item['invoice'] }}
@@ -239,36 +280,28 @@
                                 Rp {{ number_format($item['total'], 0, ',', '.') }}
                             </td>
                             <td class="px-3 py-3">
-                                <span class="inline-block border border-[#CDE2D2] bg-[#E0F1E5] px-2 py-1 text-[10px] font-semibold text-[#217548]">
+                                <span class="inline-block whitespace-nowrap border px-2 py-1 text-[10px] font-semibold {{ $paymentClass }}">
                                     {{ $item['pembayaran'] }}
                                 </span>
                             </td>
-                            @php
-                                $statusClass = match ($item['status']) {
-                                    'Kedaluwarsa', 'Ditolak', 'Dibatalkan'
-                                        => 'border-red-200 bg-red-50 text-red-700',
-
-                                    'Selesai'
-                                        => 'border-blue-200 bg-blue-50 text-blue-700',
-
-                                    'Terjadwal'
-                                        => 'border-[#CDE2D2] bg-[#E0F1E5] text-[#217548]',
-
-                                    default
-                                        => 'border-amber-200 bg-amber-50 text-amber-700',
-                                };
-                            @endphp
-
-                            <span class="inline-block border px-2 py-1 text-[10px] font-semibold {{ $statusClass }}">
-                                {{ $item['status'] }}
-                            </span>
+                            <td class="px-3 py-3">
+                                <span class="inline-block whitespace-nowrap border px-2 py-1 text-[10px] font-semibold {{ $statusClass }}">
+                                    {{ $item['status'] }}
+                                </span>
+                            </td>
                             <td class="px-3 py-3">
                                 <a href="{{ route('admin.reservasi.show', $item['id']) }}" class="inline-flex border border-[#CBD9CF] px-3 py-1.5 text-[10px] text-[#355D47] transition hover:bg-[#EAF2EC]">
                                     Detail
                                 </a>
                             </td>
                         </tr>
-                    @endforeach
+                    @empty
+                        <tr>
+                            <td colspan="9" class="px-4 py-8 text-center text-xs text-[#74877B]">
+                                Tidak ada data reservasi yang ditemukan.
+                            </td>
+                        </tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>
@@ -276,16 +309,19 @@
 
     {{-- PAGINATION --}}
     <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <p class="text-[10px] text-[#819187]">
-            Menampilkan 1–5 dari 47 reservasi
+        <p class="text-[11px] text-[#819187]">
+            @if ($reservasi->total() > 0)
+                Menampilkan {{ $reservasi->firstItem() }} - {{ $reservasi->lastItem() }} dari {{ $reservasi->total() }} reservasi
+            @else
+                Menampilkan 0 dari 0 reservasi
+            @endif
         </p>
-        <div class="flex items-center border border-[#DCE5DE] bg-white text-xs">
-            <button type="button" class="px-3 py-2 text-[#819187]">?</button>
-            <button type="button" class="bg-[#064631] px-3 py-2 font-semibold text-white">1</button>
-            <button type="button" class="border-l border-[#DCE5DE] px-3 py-2 text-[#587363]">2</button>
-            <button type="button" class="border-l border-[#DCE5DE] px-3 py-2 text-[#587363]">3</button>
-            <button type="button" class="border-l border-[#DCE5DE] px-3 py-2 text-[#587363]">?</button>
-        </div>
+
+        @if ($reservasi->hasPages())
+            <div>
+                {{ $reservasi->links() }}
+            </div>
+        @endif
     </div>
 
 </div>
@@ -293,9 +329,7 @@
 
 @push('scripts')
 <script>
-
 document.addEventListener('DOMContentLoaded', function () {
-    // PANEL RESCHEDULE
     const panel = document.getElementById('panelReschedule');
     const toggle = document.getElementById('toggleReschedule');
     const close = document.getElementById('closeReschedule');
@@ -309,70 +343,6 @@ document.addEventListener('DOMContentLoaded', function () {
             panel.classList.add('hidden');
         });
     }
-
-    // FILTER RESERVASI
-    const filterTanggal = document.getElementById('filterTanggal');
-    const filterFasilitas = document.getElementById('filterFasilitas');
-    const filterPembayaran = document.getElementById('filterPembayaran');
-    const filterStatus = document.getElementById('filterStatus');
-    const resetFilter = document.getElementById('resetFilter');
-
-    const rows = document.querySelectorAll('.reservation-row');
-
-    function applyFilters() {
-        let visibleCount = 0;
-
-        rows.forEach(function (row) {
-            const matchTanggal =
-                !filterTanggal.value ||
-                row.dataset.tanggal === filterTanggal.value;
-
-            const matchFasilitas =
-                !filterFasilitas.value ||
-                row.dataset.fasilitas === filterFasilitas.value;
-
-            const matchPembayaran =
-                !filterPembayaran.value ||
-                row.dataset.pembayaran === filterPembayaran.value;
-
-            const matchStatus =
-                !filterStatus.value ||
-                row.dataset.status === filterStatus.value;
-
-            const isMatch =
-                matchTanggal &&
-                matchFasilitas &&
-                matchPembayaran &&
-                matchStatus;
-
-            row.classList.toggle('hidden', !isMatch);
-
-            if (isMatch) {
-                visibleCount++;
-            }
-        });
-
-        const emptyMessage = document.getElementById('emptyFilter');
-
-        if (emptyMessage) {
-            emptyMessage.classList.toggle('hidden', visibleCount > 0);
-        }
-    }
-
-    filterTanggal.addEventListener('change', applyFilters);
-    filterFasilitas.addEventListener('change', applyFilters);
-    filterPembayaran.addEventListener('change', applyFilters);
-    filterStatus.addEventListener('change', applyFilters);
-
-    // RESET FILTER
-    resetFilter.addEventListener('click', function () {
-        filterTanggal.value = '';
-        filterFasilitas.value = '';
-        filterPembayaran.value = '';
-        filterStatus.value = '';
-
-        applyFilters();
-    });
 });
 </script>
 @endpush
