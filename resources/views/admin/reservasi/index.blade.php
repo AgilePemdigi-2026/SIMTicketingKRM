@@ -189,7 +189,7 @@
                         name="tanggal"
                         type="date"
                         value="{{ request('tanggal') }}"
-                        class="mt-2 block h-9 w-full border border-[#D5E0D8] bg-white px-3 text-xs font-normal text-[#405A4D] focus:border-[#527A65] focus:outline-none"
+                        class="mt-2 h-9 w-full align-top border border-[#D5E0D8] bg-white px-3 text-xs font-normal text-[#405A4D] focus:border-[#527A65] focus:outline-none"
                     >
                 </label>
 
