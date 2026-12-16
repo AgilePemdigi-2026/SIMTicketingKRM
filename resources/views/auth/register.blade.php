@@ -55,15 +55,18 @@
         </div>
 
         <div class="auth-field">
-            <label for="identity_number">
-                No. Identitas (KTP / Paspor)
+            <label for="identity_number" id="identity-label">
+                No. Identitas
             </label>
+
             <input type="text"
-                   id="identity_number"
-                   name="identity_number"
-                   value="{{ old('identity_number') }}"
-                   placeholder="Masukkan nomor identitas"
-                   required>
+                id="identity_number"
+                name="identity_number"
+                value="{{ old('identity_number') }}"
+                placeholder="Masukkan nomor identitas"
+                maxlength="50"
+                autocomplete="off"
+                required>
         </div>
 
         <div class="auth-field">
@@ -114,13 +117,8 @@
             <label for="visitor_type">
                 Jenis Wisatawan
             </label>
-
-            <select id="visitor_type"
-                    name="visitor_type"
-                    required>
-                <option value="">
-                    Pilih jenis wisatawan
-                </option>
+            <select id="visitor_type" name="visitor_type" required>
+                <option value="">Pilih jenis wisatawan</option>
 
                 <option value="domestik"
                     @selected(old('visitor_type') === 'domestik')>
@@ -134,18 +132,6 @@
             </select>
         </div>
 
-        <label class="register-terms">
-            <input type="checkbox"
-                   name="terms"
-                   value="1"
-                   @checked(old('terms'))
-                   required>
-
-            <span>
-                Saya menyetujui syarat dan ketentuan penggunaan
-            </span>
-        </label>
-
         <button type="submit" class="auth-button">
             Daftar
         </button>
@@ -158,5 +144,37 @@
     </p>
 
 </div>
+
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const visitorType = document.getElementById('visitor_type');
+    const identityInput = document.getElementById('identity_number');
+    const identityLabel = document.getElementById('identity-label');
+
+    function updateIdentityField() {
+        if (visitorType.value === 'domestik') {
+            identityLabel.textContent = 'Nomor KTP (NIK)';
+            identityInput.placeholder = 'Masukkan 16 digit NIK';
+            identityInput.maxLength = 16;
+            identityInput.inputMode = 'numeric';
+        } else if (visitorType.value === 'mancanegara') {
+            identityLabel.textContent = 'Nomor Paspor';
+            identityInput.placeholder = 'Masukkan nomor paspor';
+            identityInput.maxLength = 50;
+            identityInput.inputMode = 'text';
+        } else {
+            identityLabel.textContent = 'No. Identitas (KTP / Paspor)';
+            identityInput.placeholder = 'Masukkan nomor identitas';
+            identityInput.maxLength = 50;
+            identityInput.inputMode = 'text';
+        }
+    }
+
+    visitorType.addEventListener('change', updateIdentityField);
+
+    updateIdentityField();
+});
+</script>
 
 @endsection

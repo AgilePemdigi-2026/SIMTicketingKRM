@@ -100,7 +100,7 @@ class MidtransQrisGateway implements TicketQrisGateway
                 ],
 
                 'custom_expiry' => [
-                    'expiry_duration' => 15,
+                    'expiry_duration' => 60,
                     'unit' => 'minute',
                 ],
             ]);
@@ -132,7 +132,7 @@ class MidtransQrisGateway implements TicketQrisGateway
 
         // QRIS Midtrans bisa mengembalikan transaction_time
         // tanpa expiry_time. Karena request menggunakan
-        // custom_expiry 15 menit, hitung dari waktu transaksi.
+        // custom_expiry 60 menit, hitung dari waktu transaksi.
         if (
             !$expiryTime &&
             !empty($data['transaction_time'])
@@ -141,7 +141,7 @@ class MidtransQrisGateway implements TicketQrisGateway
                 $data['transaction_time'],
                 'Asia/Jakarta'
             )
-                ->addMinutes(15)
+                ->addMinutes(60)
                 ->toIso8601String();
         }
 

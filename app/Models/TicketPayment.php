@@ -61,6 +61,9 @@ class TicketPayment extends Model
             'under_review' => 'Menunggu verifikasi Petugas',
             'rejected' => 'Bukti ditolak — unggah ulang',
             'paid' => 'Lunas',
+            'expired' => 'Kedaluwarsa',
+            'failed' => 'Gagal',
+            'cancelled' => 'Dibatalkan',
             default => 'Menunggu pembayaran',
         };
     }

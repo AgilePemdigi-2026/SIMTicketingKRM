@@ -21,6 +21,7 @@
     .detail-line { border-top:1px solid #cfdcd3; margin:18px 0 24px; }
 
     .detail-btn {
+        cursor: pointer;
         display:inline-flex;
         align-items:center;
         justify-content:center;
@@ -181,7 +182,7 @@
     <div class="detail-head">
         <h1 class="detail-title">Detail Transaksi — {{ $order?->code ?? '-' }}</h1>
 
-        <a href="{{ route('petugas.riwayat-transaksi.index') }}" class="detail-btn">
+        <a href="{{ route('petugas.riwayat-transaksi.index', request()->query()) }}" class="detail-btn">
             ← Kembali
         </a>
     </div>
@@ -274,9 +275,17 @@
             <div class="detail-row">
                 <div class="detail-label">Status Pembayaran</div>
                 <div class="detail-value">
-                    {{ $payment->status === 'paid' ? 'Lunas' : ucfirst($payment->status) }}
+                    {{ $payment->statusLabel() }}
                 </div>
             </div>
+            @if ($payment->status === 'expired')
+                <div class="detail-row">
+                    <div class="detail-label">Keterangan</div>
+                    <div class="detail-value" style="color:#a34848;">
+                        QRIS telah melewati batas waktu pembayaran.
+                    </div>
+                </div>
+            @endif
             <div class="detail-row">
                 <div class="detail-label">Waktu Bayar</div>
                 <div class="detail-value">
@@ -319,12 +328,30 @@
     </div>
 
     <div class="detail-actions">
+        @if (
+            $order?->sale_channel === 'counter'
+            && $payment->status === 'pending'
+        )
+            @if ($payment->method === 'cash')
+                <a
+                    href="{{ route('petugas.loket.cash.show', $payment->id) }}"
+                    class="detail-btn primary"
+                >
+                    Lanjutkan Pembayaran Cash
+                </a>
+            @elseif ($payment->method === 'qris')
+                <a
+                    href="{{ route('petugas.loket.qris.show', $payment->id) }}"
+                    class="detail-btn primary"
+                >
+                    Lanjutkan Pembayaran QRIS
+                </a>
+            @endif
+        @endif
+
         <button type="button" class="detail-btn primary" onclick="window.print()">
             🖨 Print Detail
         </button>
-        <a href="{{ route('petugas.riwayat-transaksi.index') }}" class="detail-btn">
-            ← Kembali ke Riwayat
-        </a>
     </div>
 </div>
 @endsection
