@@ -11,6 +11,7 @@
     .history-line { border-top:1px solid #cfdcd3; margin:18px 0 24px; }
 
     .history-btn {
+        cursor: pointer;
         display:inline-flex; align-items:center; justify-content:center;
         min-height:48px; padding:0 22px;
         border:1px solid #0b5a43; background:#fff; color:#0b5a43;
@@ -71,6 +72,10 @@
         padding:0 14px;
         color:#26463b;
         font-size:14px;
+    }
+
+    .history-control:disabled {
+        cursor: not-allowed;
     }
 
     .history-tabs {
@@ -148,6 +153,7 @@
     }
 
     .history-action {
+        cursor: pointer;
         display:inline-flex;
         align-items:center;
         justify-content:center;
@@ -198,6 +204,18 @@
     /* Pertahankan tombol pagination di sebelah kanan */
     .history-pagination nav > div:nth-child(2) {
         justify-content: flex-end !important;
+    }
+
+    /* Pointer untuk tombol filter */
+    .history-filter-form button,
+    #history-custom-button {
+        cursor: pointer !important;
+    }
+
+    /* Jika tombol sedang disabled */
+    .history-filter-form button:disabled,
+    #history-custom-button:disabled {
+        cursor: not-allowed !important;
     }
 </style>
 
@@ -256,7 +274,8 @@
                         id="history-from"
                         class="history-control"
                         name="from"
-                        value="{{ request('from') }}">
+                        value="{{ request('from') }}"
+                        @disabled($period !== 'custom')>
                 </div>
 
                 <div class="history-field">
@@ -265,7 +284,8 @@
                         id="history-until"
                         class="history-control"
                         name="until"
-                        value="{{ request('until') }}">
+                        value="{{ request('until') }}"
+                        @disabled($period !== 'custom')>
                 </div>
 
                 <div class="history-field">
@@ -357,7 +377,10 @@
                             {{ $payment->created_at->timezone('Asia/Jakarta')->format('d M Y, H:i') }} WIB
                         </td>
                         <td>
-                            <a href="{{ route('petugas.riwayat-transaksi.show', $payment->id) }}" class="history-action">
+                            <a href="{{ route('petugas.riwayat-transaksi.show', array_merge(
+                                [$payment->id],
+                                request()->query()
+                            )) }}" class="history-action">
                                 Detail
                             </a>
                         </td>
@@ -387,6 +410,7 @@
 
 @push('scripts')
 <script>
+
 document.addEventListener('DOMContentLoaded', function () {
     const periodInput = document.getElementById('history-period');
     const customButton = document.getElementById('history-custom-button');
@@ -395,6 +419,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function updateCustomFilter() {
         const isCustom = periodInput.value === 'custom';
+
+        // Tanggal hanya bisa diubah ketika periode Custom.
+        fromInput.disabled = !isCustom;
+        untilInput.disabled = !isCustom;
 
         fromInput.required = isCustom;
         untilInput.required = isCustom;

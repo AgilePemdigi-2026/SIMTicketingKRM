@@ -131,6 +131,17 @@
         color: #fff;
     }
 
+    .counter-control.is-invalid {
+        border-color: #c62828;
+        background: #fffafa;
+    }
+
+    .counter-field-error {
+        display: block;
+        color: #c62828;
+        font-size: 11px;
+        margin-top: 5px;
+    }
 </style>
 @endpush
 
@@ -348,7 +359,110 @@ document.addEventListener('DOMContentLoaded', function () {
     const bookerCheckbox = document.getElementById('booker_is_visitor');
     const bookerName = document.getElementById('booker_name');
     const bookerIdentity = document.getElementById('booker_identity');
+    const bookerPhone = document.getElementById('booker_phone');
+    const bookerEmail = document.getElementById('booker_email');
     const checkoutButton = document.getElementById('counter-checkout-button');
+    function validateField(input, message) {
+        const wrapper = input.closest('.counter-field');
+        if (!wrapper) return true;
+
+        let error = wrapper.querySelector('.counter-field-error');
+
+        if (!error) {
+            error = document.createElement('small');
+            error.className = 'counter-field-error';
+            error.setAttribute('role', 'alert');
+            wrapper.appendChild(error);
+        }
+
+        const valid = input.checkValidity() && !message;
+
+        input.classList.toggle('is-invalid', !valid);
+        input.setAttribute('aria-invalid', valid ? 'false' : 'true');
+        error.textContent = valid ? '' : (message || input.validationMessage);
+
+        return valid;
+    }
+
+    function validateName(input, label) {
+        const value = input.value.trim();
+        const valid = /^[\p{L}\p{M}][\p{L}\p{M}\s.'-]*$/u.test(value);
+
+        return validateField(
+            input,
+            valid ? '' : label + ' harus berupa nama yang valid.'
+        );
+    }
+
+    function validateIdentity(input, label) {
+        const value = input.value.trim();
+        const isDomestic = typeInput.value === 'domestik';
+
+        const valid = isDomestic
+            ? /^\d{16}$/.test(value)
+            : /^[A-Za-z0-9]{5,50}$/.test(value);
+
+        const message = isDomestic
+            ? 'NIK harus terdiri dari tepat 16 digit angka.'
+            : 'Nomor paspor harus terdiri dari 5–50 karakter huruf dan angka.';
+
+        return validateField(input, valid ? '' : label + ' ' + message);
+    }
+
+    function validatePhone() {
+        const value = bookerPhone.value.trim();
+        const valid = /^\+?[0-9][0-9 ()-]{5,24}$/.test(value);
+
+        return validateField(
+            bookerPhone,
+            valid ? '' : 'Nomor telepon tidak valid. Periksa kembali nomor yang dimasukkan.'
+        );
+    }
+
+    function validateEmail() {
+        const value = bookerEmail.value.trim();
+
+        const valid = value.length <= 255
+            && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+            && bookerEmail.checkValidity();
+
+        return validateField(
+            bookerEmail,
+            valid ? '' : 'Format email tidak valid. Contoh: pengunjung@example.com.'
+        );
+    }
+
+    function validateVisitorFields() {
+        let valid = true;
+
+        const visitorCards = visitorContainer.querySelectorAll('[data-visitor]');
+
+        visitorCards.forEach(card => {
+            const name = card.querySelector('[data-name]');
+            const identity = card.querySelector('[data-identity]');
+
+            if (!validateName(name, 'Nama pengunjung')) valid = false;
+            if (!validateIdentity(identity, 'Nomor identitas pengunjung')) valid = false;
+        });
+
+        return valid;
+    }
+
+    function validateBookerFields() {
+        let valid = true;
+
+        if (!validateName(bookerName, 'Nama pemesan')) valid = false;
+
+        if (!validateIdentity(bookerIdentity, 'Nomor identitas pemesan')) {
+            valid = false;
+        }
+
+        if (!validatePhone()) valid = false;
+
+        if (!validateEmail()) valid = false;
+
+        return valid;
+    }
     const quantityWarning = document.getElementById('counter-quantity-warning');
     const emptyTickets = document.getElementById('counter-no-tickets');
     const storedVisitors = @json($savedVisitors);
@@ -515,6 +629,28 @@ document.addEventListener('DOMContentLoaded', function () {
     bookerCheckbox.addEventListener('change', syncBooker);
     bookerName.addEventListener('input', syncBooker);
     bookerIdentity.addEventListener('input', syncBooker);
+    [bookerName, bookerIdentity].forEach(input => {
+        input.addEventListener('blur', validateBookerFields);
+    });
+    bookerPhone.addEventListener('blur', validatePhone);
+    bookerEmail.addEventListener('blur', validateEmail);
+
+    visitorContainer.addEventListener('blur', function (event) {
+        const input = event.target;
+
+        if (input.matches('[data-name]')) {
+            validateName(input, 'Nama pengunjung');
+        }
+
+        if (input.matches('[data-identity]')) {
+            validateIdentity(input, 'Nomor identitas pengunjung');
+        }
+    }, true);
+
+    typeInput.addEventListener('change', function () {
+        validateBookerFields();
+        validateVisitorFields();
+    });
 
     const confirmModal = document.getElementById('counter-confirm-modal');
     const confirmCancel = document.getElementById('counter-confirm-cancel');
@@ -528,6 +664,20 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         event.preventDefault();
+
+        const bookerValid = validateBookerFields();
+        const visitorsValid = validateVisitorFields();
+
+        if (!bookerValid || !visitorsValid) {
+            const firstInvalid = form.querySelector('.is-invalid');
+            firstInvalid?.focus();
+            return;
+        }
+
+        if (!form.reportValidity()) {
+            return;
+        }
+
         confirmModal.showModal();
     });
 
