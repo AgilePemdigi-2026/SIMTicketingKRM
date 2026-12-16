@@ -82,7 +82,7 @@ if ($request->filled('ticket_status') &&
             $search = trim($request->input('search'));
 
             $query->whereHas('order', function (Builder $order) use ($search) {
-                $order->where('code', 'ilike', "%{$search}%")
+                $order->where('transaction_number', 'ilike', "%{$search}%")
                     ->orWhere('booker_name', 'ilike', "%{$search}%");
             });
         }

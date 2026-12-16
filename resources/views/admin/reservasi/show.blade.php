@@ -306,6 +306,14 @@
 
             @endif
 
+            @if ($reservation->payment?->status === 'paid')
+                <a
+                    href="{{ route('admin.reservasi.download-invoice', $reservation->id) }}"
+                    class="rounded-lg bg-[#315B46] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#244735]"
+                >
+                    Cetak Invoice
+                </a>
+            @endif
             <button
                 type="button"
                 onclick="window.print()"

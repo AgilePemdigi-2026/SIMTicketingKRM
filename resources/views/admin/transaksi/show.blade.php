@@ -9,7 +9,7 @@
     <div class="flex flex-col justify-between gap-4 md:flex-row md:items-center">
         <div>
             <h3 class="text-xl font-bold text-[#073B2D]">
-                Detail Transaksi - {{ $order->code }}
+                Detail Transaksi - {{ $order->transaction_number ?? '-' }}
             </h3>
             <p class="mt-1 text-sm text-[#718579]">
                 Informasi lengkap transaksi tiket wisatawan.
@@ -94,7 +94,7 @@
                 <div>
                     <p class="text-[#829187]">Nomor Transaksi</p>
                     <p class="mt-1 font-semibold text-[#244735]">
-                        {{ $order->code }}
+                        {{ $order->transaction_number ?? '-' }}
                     </p>
                 </div>
 
@@ -246,7 +246,7 @@
                 <div>
                     <p class="text-[#829187]">Nomor Transaksi</p>
                     <p class="mt-1 font-semibold text-[#244735]">
-                        {{ $order->code }}
+                        {{ $order->transaction_number ?? '-' }}
                     </p>
                 </div>
             </div>

@@ -7,6 +7,7 @@ use App\Models\TicketOrder;
 use App\Models\User;
 use App\Support\TicketMoney;
 use App\Support\TicketPurchaseDatabase;
+use App\Support\TicketTransactionNumber;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -15,6 +16,7 @@ class TicketPurchaseService
     public function __construct(
         private TicketCatalogProvider $catalog,
         private TicketPurchaseDatabase $database,
+        private TicketTransactionNumber $transactionNumber,
     ) {}
 
     /**
@@ -89,7 +91,7 @@ class TicketPurchaseService
         $fingerprint = $this->fingerprint($data);
         $token = $data['checkout_token'] ?? null;
 
-        return $connection->transaction(function () use ($user, $data, $token, $fingerprint) {
+        return $connection->transaction(function () use ($user, $data, $token, $fingerprint, $connection) {
             User::whereKey($user->getKey())->lockForUpdate()->firstOrFail();
             if ($token !== null) {
                 $existing = TicketOrder::where('user_id', $user->getKey())->where('checkout_token', $token)->first();
@@ -104,6 +106,10 @@ class TicketPurchaseService
             $booker = $data['booker'];
             $order = TicketOrder::create([
                 'code' => (string) Str::uuid(),
+                'transaction_number' => $this->transactionNumber->generate(
+                    $connection,
+                    $data['visit_date']
+                ),
                 'user_id' => $user->getKey(),
                 'visit_date' => $data['visit_date'],
                 'visitor_type' => $data['visitor_type'],
@@ -147,8 +153,10 @@ class TicketPurchaseService
 
         $fingerprint = $this->fingerprint($data);
 
-        return $this->database->connection()->transaction(
-            function () use ($staff, $data, $token, $fingerprint) {
+        $connection = $this->database->connection();
+
+        return $connection->transaction(
+            function () use ($staff, $data, $token, $fingerprint, $connection) {
 
                 // Cegah transaksi ganda jika tombol checkout
                 // dikirim ulang dengan token yang sama.
@@ -181,6 +189,10 @@ class TicketPurchaseService
                 // Pesanan walk-in tidak memerlukan akun Wisatawan.
                 $order = TicketOrder::create([
                     'code' => (string) Str::uuid(),
+                    'transaction_number' => $this->transactionNumber->generate(
+                        $connection,
+                        $data['visit_date']
+                    ),
                     'user_id' => null,
                     'sale_channel' => 'counter',
                     'staff_user_id' => $staff->id,

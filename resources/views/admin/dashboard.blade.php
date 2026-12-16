@@ -429,17 +429,14 @@
     {{-- BOTTOM NAVIGATION --}}
     <div class="mt-4 flex flex-wrap gap-2 pb-6">
 
-        <span
-            aria-disabled="true"
-            title="Modul belum tersedia"
-            class="inline-flex items-center gap-1 border border-[#527A65] bg-white px-3 py-2.5 text-[11px] font-semibold text-[#82998A]"
+        <a
+            href="{{ route('admin.transaksi.index') }}"
+            class="inline-flex items-center gap-1 border border-[#174B38] bg-white px-3 py-2.5 text-[11px] font-semibold text-[#174B38] hover:bg-[#EAF1EB]"
         >
-
             Manajemen Transaksi
 
             <x-admin-icon name="arrow" class="h-3 w-3"/>
-
-        </span>
+        </a>
 
         <span
             aria-disabled="true"
