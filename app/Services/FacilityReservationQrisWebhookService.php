@@ -189,6 +189,15 @@ class FacilityReservationQrisWebhookService
                         'provider_payment_id' => $providerId,
                     ]);
 
+                    if (
+                        $status === 'expire'
+                        && $reservation->administrative_status === 'pending'
+                    ) {
+                        $reservation->update([
+                            'administrative_status' => 'cancelled',
+                        ]);
+                    }
+
                     return;
                 }
 

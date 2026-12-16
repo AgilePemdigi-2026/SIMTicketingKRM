@@ -273,6 +273,10 @@
                     Pilih Waktu
                 </h3>
 
+                <p id="availabilityMessage"
+                class="mb-4 text-sm"
+                aria-live="polite"></p>
+
                 <div class="reservasi-sesi-grid">
 
                     @foreach ($sesiAktif as $sesi)
@@ -285,9 +289,15 @@
                             data-harga="{{ number_format((float) $sesi->harga_sesi, 0, ',', '.') }}"
                             aria-pressed="false"
                         >
-                            {{ substr($sesi->jam_mulai, 0, 5) }}
-                            –
-                            {{ substr($sesi->jam_selesai, 0, 5) }}
+                            <span>
+                                {{ substr($sesi->jam_mulai, 0, 5) }}
+                                –
+                                {{ substr($sesi->jam_selesai, 0, 5) }}
+                            </span>
+
+                            <span class="session-status mt-1 block text-xs">
+                                Belum diperiksa
+                            </span>
                         </button>
 
                     @endforeach
@@ -418,6 +428,13 @@ document.addEventListener('DOMContentLoaded', function () {
     const sessionButtons = document.querySelectorAll('.sesi-option');
 
     const feedback = document.getElementById('reservationFeedback');
+
+    const availabilityMessage = document.getElementById('availabilityMessage');
+
+    const availabilityUrl = @json(route('wisatawan.reservasi.availability'));
+    const facilityId = @json($fasilitas->id_fasilitas);
+
+    let availabilityRequest = 0;
 
     // ==========================================
     // DATA TANGGAL DAN PILIHAN
@@ -562,7 +579,8 @@ document.addEventListener('DOMContentLoaded', function () {
                     feedback.textContent = '';
 
                     renderCalendar();
-                    updateSummary();
+
+                    checkAvailability(dateValue);
 
                 });
 
@@ -613,11 +631,127 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     // ==========================================
+    // CEK KETERSEDIAAN SESI
+    // ==========================================
+
+    async function checkAvailability(dateValue) {
+
+        const requestId = ++availabilityRequest;
+
+        availabilityMessage.textContent = 'Memeriksa ketersediaan...';
+        availabilityMessage.className = 'mb-4 text-sm text-gray-500';
+
+        selectedSessionId = null;
+        selectedTime = null;
+        selectedPrice = null;
+
+        sessionButtons.forEach(function (button) {
+
+            button.disabled = true;
+            button.classList.remove('is-selected');
+            button.setAttribute('aria-pressed', 'false');
+
+            button.querySelector('.session-status').textContent = 'Memeriksa...';
+
+        });
+
+        updateSummary();
+
+        let availableCount = 0;
+
+        for (const button of sessionButtons) {
+
+            const params = new URLSearchParams({
+                id_fasilitas: facilityId,
+                id_sesi: button.dataset.id,
+                tanggal: dateValue
+            });
+
+            try {
+
+                const response = await fetch(
+                    `${availabilityUrl}?${params.toString()}`,
+                    {
+                        headers: {
+                            'Accept': 'application/json'
+                        }
+                    }
+                );
+
+                if (!response.ok) {
+                    throw new Error('Gagal memeriksa ketersediaan.');
+                }
+
+                const result = await response.json();
+
+                // Abaikan hasil permintaan tanggal lama.
+                if (requestId !== availabilityRequest) {
+                    return;
+                }
+
+                const status = button.querySelector('.session-status');
+
+                if (result.available > 0) {
+
+                    button.disabled = false;
+                    status.textContent = 'Tersedia';
+                    status.className = 'session-status mt-1 block text-xs text-green-700';
+
+                    availableCount++;
+
+                } else {
+
+                    button.disabled = true;
+                    status.textContent = 'Penuh';
+                    status.className = 'session-status mt-1 block text-xs text-red-600';
+
+                }
+
+            } catch (error) {
+
+                if (requestId !== availabilityRequest) {
+                    return;
+                }
+
+                button.disabled = true;
+
+                button.querySelector('.session-status').textContent =
+                    'Gagal diperiksa';
+
+            }
+        }
+
+        if (requestId !== availabilityRequest) {
+            return;
+        }
+
+        if (availableCount === 0) {
+
+            availabilityMessage.textContent =
+                'Tanggal yang dipilih baru saja penuh, silakan pilih tanggal lain';
+
+            availabilityMessage.className =
+                'mb-4 text-sm font-semibold text-red-600';
+
+        } else {
+
+            availabilityMessage.textContent = 'Tersedia';
+
+            availabilityMessage.className =
+                'mb-4 text-sm font-semibold text-green-700';
+
+        }
+
+        updateSummary();
+    }
+    // ==========================================
     // PILIH SESI WAKTU
     // ==========================================
 
     function selectSession(button) {
-
+        if (button.disabled) {
+            return;
+        }
         sessionButtons.forEach(function (item) {
 
             item.classList.remove('is-selected');
@@ -715,6 +849,10 @@ document.addEventListener('DOMContentLoaded', function () {
             if (tombolSesiLama) {
                 selectSession(tombolSesiLama);
             }
+        }
+
+        if (selectedDateValue) {
+            checkAvailability(selectedDateValue);
         }
     }
 
