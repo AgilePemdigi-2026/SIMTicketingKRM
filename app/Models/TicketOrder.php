@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
     'code',
+    'transaction_number',
     'user_id',
     'sale_channel',
     'staff_user_id',

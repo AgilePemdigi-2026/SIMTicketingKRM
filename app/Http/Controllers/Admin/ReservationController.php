@@ -13,6 +13,8 @@ use App\Services\AuditLogService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Symfony\Component\HttpFoundation\Response;
 
 class ReservationController extends Controller
 {
@@ -576,5 +578,32 @@ class ReservationController extends Controller
             'permintaan' => $permintaan,
             'fasilitasOptions' => $fasilitasOptions,
         ]);
+    }
+
+    public function downloadInvoice(FacilityReservation $reservation): Response
+    {
+        $reservation->load(['payment']);
+
+        abort_unless(
+            $reservation->payment?->status === 'paid',
+            404,
+            'Invoice hanya tersedia untuk reservasi yang sudah lunas.'
+        );
+
+        $sesi = DB::connection('pgsql')
+            ->table('sesi_fasilitas')
+            ->where('id_sesi', $reservation->id_sesi)
+            ->first();
+
+        abort_unless($sesi, 404, 'Data sesi reservasi tidak ditemukan.');
+
+        $pdf = Pdf::loadView('wisatawan.reservasi.invoice-pdf', [
+            'reservasi' => $reservation,
+            'sesi' => $sesi,
+        ]);
+
+        return $pdf->download(
+            'Invoice-' . $reservation->invoice_number . '.pdf'
+        );
     }
 }

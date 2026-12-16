@@ -234,7 +234,7 @@
                             </td>
 
                             <td class="whitespace-nowrap px-4 py-4 font-semibold text-[#173D30]">
-                                {{ $order?->code ?? $payment->code ?? '-' }}
+                                {{ $order?->transaction_number ?? '-' }}
                             </td>
 
                             <td class="px-4 py-4 font-medium">

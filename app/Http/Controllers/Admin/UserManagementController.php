@@ -188,6 +188,14 @@ class UserManagementController extends Controller
             );
         }
 
+        // Cegah penonaktifan jika pengguna memiliki transaksi aktif.
+        if ($user->is_active && $this->hasActiveTransactions($user)) {
+            return back()->with(
+                'error',
+                'Akun tidak dapat dinonaktifkan karena masih memiliki transaksi/reservasi aktif'
+            );
+        }
+
         $oldStatus = $user->is_active;
 
         $user->update([

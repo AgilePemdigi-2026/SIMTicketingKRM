@@ -21,6 +21,7 @@ use App\Http\Controllers\Petugas\TransactionHistoryController;
 use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\Admin\TransactionController;
 use App\Http\Controllers\Admin\TicketRevenueMonitoringController;
+use App\Http\Controllers\Admin\ReservationController;
 
 // Home Publik bagi Pengguna Publik (Tidak Login)
 Route::get('/', [HomeController::class, 'index'])
@@ -350,6 +351,11 @@ Route::middleware('auth')->group(function () {
     })->middleware('role:admin')
     ->name('admin.reservasi.preview.detail');
 
+    Route::get(
+        '/reservasi/{reservation}/invoice',
+        [ReservationController::class, 'downloadInvoice']
+    )->name('reservasi.download-invoice');
+
     // Master Data Admin
     Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function () {
 
@@ -372,6 +378,11 @@ Route::middleware('auth')->group(function () {
             'updateStatus',
         ])->whereNumber('reservation')
         ->name('reservasi.update-status');
+
+        Route::get(
+            '/reservasi/{reservation}/invoice',
+            [ReservationController::class, 'downloadInvoice']
+        )->name('reservasi.download-invoice');
 
         // Persetujuan pengajuan Reschedule.
         Route::patch('/reservasi/reschedule/{rescheduleRequest}/approve', [
@@ -432,27 +443,28 @@ Route::middleware('auth')->group(function () {
           ->name('notifications.read');
 
         // Manajemen Transaksi Admin.
-        Route::get('/transaksi', [TransactionController::class, 'index'])
+        // Admin Transaction Management.
+        Route::get('/transactions', [TransactionController::class, 'index'])
             ->name('transaksi.index');
 
         Route::get('/transaksi/{payment}', [TransactionController::class, 'show'])
-    ->name('transaksi.show');
+            ->name('transaksi.show');
 
     // Monitoring Pendapatan Admin.
-Route::get('/monitoring-pendapatan', [
-    TicketRevenueMonitoringController::class,
-    'index',
-])->name('revenue-monitoring.index');
+    Route::get('/monitoring-pendapatan', [
+        TicketRevenueMonitoringController::class,
+        'index',
+    ])->name('revenue-monitoring.index');
 
-Route::get('/monitoring-pendapatan/export/excel', [
-    TicketRevenueMonitoringController::class,
-    'exportExcel',
-])->name('revenue-monitoring.export.excel');
+    Route::get('/monitoring-pendapatan/export/excel', [
+        TicketRevenueMonitoringController::class,
+        'exportExcel',
+    ])->name('revenue-monitoring.export.excel');
 
-Route::get('/monitoring-pendapatan/export/pdf', [
-    TicketRevenueMonitoringController::class,
-    'exportPdf',
-])->name('revenue-monitoring.export.pdf');
+    Route::get('/monitoring-pendapatan/export/pdf', [
+        TicketRevenueMonitoringController::class,
+        'exportPdf',
+    ])->name('revenue-monitoring.export.pdf');
 
         // Laporan Operasional Admin.
         Route::get('/reports', [OperationalReportController::class, 'index'])
