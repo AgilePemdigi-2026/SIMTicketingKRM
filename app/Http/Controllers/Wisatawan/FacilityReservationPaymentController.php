@@ -15,18 +15,43 @@ class FacilityReservationPaymentController extends Controller
 {
     public function show(
         Request $request,
-        string $code
-    ): \Illuminate\View\View {
+        string $code,
+        FacilityReservationQrisStatusSyncService $syncService
+    ): \Illuminate\Http\RedirectResponse|\Illuminate\View\View {
 
-        // Hanya pemilik reservasi yang bisa melihat pembayaran.
         $reservasi = FacilityReservation::query()
             ->where('code', $code)
             ->where('user_id', $request->user()->getKey())
             ->with('payment.attempts')
             ->firstOrFail();
 
-        // Ambil data fasilitas dan sesi untuk menjaga
-        // kompatibilitas dengan tampilan Blade yang sudah ada.
+        $attempt = $reservasi->payment?->attempts
+            ->sortByDesc('id')
+            ->first();
+
+        if (
+            $reservasi->payment?->status === 'pending'
+            && $attempt?->status === 'pending'
+            && $attempt->expires_at
+            && $attempt->expires_at->isPast()
+        ) {
+            $syncService->syncFor(
+                $request->user(),
+                $code
+            );
+
+            $reservasi->refresh();
+
+            if (
+                $reservasi->administrative_status === 'cancelled'
+            ) {
+                return redirect()->route(
+                    'facility-reservation.payment.cancelled',
+                    ['code' => $code]
+                );
+            }
+        }
+
         $fasilitas = Fasilitas::query()
             ->where('id_fasilitas', $reservasi->id_fasilitas)
             ->firstOrFail();
@@ -43,6 +68,25 @@ class FacilityReservationPaymentController extends Controller
         ]);
     }
 
+    public function cancelled(
+        Request $request,
+        string $code
+    ): \Illuminate\View\View {
+
+        $reservasi = FacilityReservation::query()
+            ->where('code', $code)
+            ->where('user_id', $request->user()->getKey())
+            ->firstOrFail();
+
+        abort_unless(
+            $reservasi->administrative_status === 'cancelled',
+            404
+        );
+
+        return view('wisatawan.reservasi.cancelled', [
+            'reservasi' => $reservasi,
+        ]);
+    }
     /**
      * Membuat atau mengambil kembali QRIS reservasi.
      */

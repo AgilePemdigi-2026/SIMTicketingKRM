@@ -63,6 +63,11 @@ Route::middleware([
             ]
         )->name('invoice.pdf');
 
+        Route::get(
+            '/dibatalkan',
+            [FacilityReservationPaymentController::class, 'cancelled']
+        )->name('cancelled');
+        
         Route::post(
             '/qris',
             [
