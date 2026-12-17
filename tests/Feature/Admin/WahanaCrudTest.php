@@ -55,6 +55,7 @@ class WahanaCrudTest extends TestCase
 
         $response = $this->actingAs($admin)->post(route('admin.wahana.store'), [
             'nama_wahana' => 'Roller Coaster Test',
+            'harga' => 25000,
             'durasi' => 5,
             'jam_buka' => '09:00',
             'jam_tutup' => '17:00',
@@ -67,6 +68,7 @@ class WahanaCrudTest extends TestCase
 
         $this->assertDatabaseHas('wahana', [
             'nama_wahana' => 'Roller Coaster Test',
+            'harga' => 25000,
             'durasi' => 5,
             'kapasitas' => 20,
             'status_aktif' => 1,
@@ -80,6 +82,7 @@ class WahanaCrudTest extends TestCase
         $this->actingAs($admin)
             ->post(route('admin.wahana.store'), [
                 'nama_wahana' => '',
+                'harga' => -1,
                 'durasi' => 0,
                 'jam_buka' => 'invalid',
                 'jam_tutup' => 'invalid',
@@ -88,6 +91,7 @@ class WahanaCrudTest extends TestCase
             ])
             ->assertSessionHasErrors([
                 'nama_wahana',
+                'harga',
                 'durasi',
                 'jam_buka',
                 'jam_tutup',
@@ -102,6 +106,7 @@ class WahanaCrudTest extends TestCase
 
         $wahana = Wahana::create([
             'nama_wahana' => 'Wahana Lama',
+            'harga' => 15000,
             'durasi' => 5,
             'jam_buka' => '09:00',
             'jam_tutup' => '17:00',
@@ -114,6 +119,7 @@ class WahanaCrudTest extends TestCase
             route('admin.wahana.update', $wahana->id_wahana),
             [
                 'nama_wahana' => 'Wahana Baru',
+                'harga' => 30000,
                 'durasi' => 10,
                 'jam_buka' => '10:00',
                 'jam_tutup' => '18:00',
@@ -128,6 +134,7 @@ class WahanaCrudTest extends TestCase
         $this->assertDatabaseHas('wahana', [
             'id_wahana' => $wahana->id_wahana,
             'nama_wahana' => 'Wahana Baru',
+            'harga' => 30000,
             'durasi' => 10,
             'kapasitas' => 30,
             'status_aktif' => 0,

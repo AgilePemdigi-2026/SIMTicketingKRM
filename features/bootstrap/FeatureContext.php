@@ -476,6 +476,7 @@ class FeatureContext implements Context
     {
         $this->test->postPage('/admin/wahana', [
             'nama_wahana' => 'Wahana Behat',
+            'harga' => 20000,
             'durasi' => 30,
             'jam_buka' => '09:00',
             'jam_tutup' => '17:00',
@@ -490,6 +491,7 @@ class FeatureContext implements Context
     {
         $this->test->assertDatabaseHasRecord('wahana', [
             'nama_wahana' => 'Wahana Behat',
+            'harga' => 20000,
             'durasi' => 30,
             'kapasitas' => 100,
             'status_aktif' => 1,
@@ -681,6 +683,7 @@ class FeatureContext implements Context
     {
         $this->wahanaForEdit = Wahana::create([
             'nama_wahana' => 'Wahana Behat Edit',
+            'harga' => 15000,
             'durasi' => 30,
             'jam_buka' => '09:00:00',
             'jam_tutup' => '17:00:00',
@@ -698,6 +701,7 @@ class FeatureContext implements Context
             '/admin/wahana/' . $this->wahanaForEdit->id_wahana,
             [
                 'nama_wahana' => 'Wahana Behat Updated',
+                'harga' => 30000,
                 'durasi' => 45,
                 'jam_buka' => '10:00',
                 'jam_tutup' => '18:00',
@@ -714,6 +718,7 @@ class FeatureContext implements Context
         $this->test->assertDatabaseHasRecord('wahana', [
             'id_wahana' => $this->wahanaForEdit->id_wahana,
             'nama_wahana' => 'Wahana Behat Updated',
+            'harga' => 30000,
             'durasi' => 45,
             'kapasitas' => 150,
         ]);
@@ -726,6 +731,7 @@ class FeatureContext implements Context
     {
         $this->test->postPage('/admin/wahana', [
             'nama_wahana' => 'Wahana Behat Invalid',
+            'harga' => 20000,
             'durasi' => 0,
             'jam_buka' => '09:00',
             'jam_tutup' => '17:00',

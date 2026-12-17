@@ -15,6 +15,7 @@ class Wahana extends Model
 
     protected $fillable = [
         'nama_wahana',
+        'harga',
         'durasi',
         'jam_buka',
         'jam_tutup',
@@ -22,6 +23,10 @@ class Wahana extends Model
         'status_aktif',
         'deskripsi',
         'foto',
+    ];
+
+    protected $casts = [
+        'harga' => 'integer',
     ];
 
     public function daftarTiket(): BelongsToMany

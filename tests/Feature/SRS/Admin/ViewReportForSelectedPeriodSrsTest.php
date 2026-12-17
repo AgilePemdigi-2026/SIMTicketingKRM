@@ -21,7 +21,7 @@ class ViewReportForSelectedPeriodSrsTest extends PostgresTicketTestCase
         $response->assertSeeText('Laporan Transaksi Cash');
         $response->assertSeeText('Laporan Transaksi QRIS');
         $response->assertSeeText('Laporan Reservasi');
-        $response->assertSeeText('Laporan Pemakaian Wahana');
+        $response->assertSeeText('Laporan Penjualan Tiket Wahana');
         $response->assertSeeText('Laporan Check-in');
         $response->assertSeeText('Laporan Pembatalan');
 

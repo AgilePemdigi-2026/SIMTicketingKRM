@@ -2,46 +2,163 @@
 
 @section('title', 'Manajemen Pengguna - Admin')
 
+@php
+    // Preserve the active filters, but reset pagination on tab switches.
+    $filterQuery = request()->only(['search', 'status', 'activity_date']);
+    $listQuery = array_merge($filterQuery, ['tab' => $tab]);
+    if (request()->filled('page')) {
+        $listQuery['page'] = request('page');
+    }
+
+    // Only the staff tab can request a create form. Reopen it on validation
+    // errors from account creation so the admin can correct the submitted data.
+    $showCreate = $tab === 'petugas' && (
+        request()->boolean('create')
+        || $errors->hasAny(['name', 'email', 'phone', 'password', 'password_confirmation'])
+    );
+
+    $tabs = [
+        'wisatawan' => ['label' => 'Wisatawan', 'count' => $jumlahWisatawan],
+        'petugas' => ['label' => 'Petugas', 'count' => $jumlahPetugas],
+    ];
+    $hasFilters = request()->filled('search') || request()->filled('status') || request()->filled('activity_date');
+@endphp
+
+@push('styles')
+<style>
+    .um-page {
+        --um-green: #064631;
+        --um-ink: #173D30;
+        --um-muted: #74877B;
+        --um-border: #DCE5DE;
+        --um-light: #E9F0EB;
+        max-width: 1500px; margin-inline: auto; color: var(--um-ink);
+    }
+    .um-header {
+        display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+        gap: 12px; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid #D4DED7;
+    }
+    .um-kicker {
+        margin: 0 0 5px; font-size: 10px; font-weight: 700; text-transform: uppercase;
+        letter-spacing: .15em; color: #668977;
+    }
+    .um-header h1 { font-size: 23px; line-height: 1.3; font-weight: 500; margin: 0; }
+    .um-subtitle { margin: 7px 0 0; color: var(--um-muted); font-size: 11px; }
+    .um-panel { background: #fff; border: 1px solid var(--um-border); border-radius: 0; box-shadow: none; }
+    .um-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+        text-decoration: none; cursor: pointer; min-height: 32px; padding: 6px 11px;
+        border: 1px solid #CBD9CF; border-radius: 0; background: white; color: #355D47;
+        font-size: 11px; line-height: 1.3; font-weight: 600; white-space: nowrap;
+    }
+    .um-btn:hover { background: #EAF2EC; }
+    .um-btn-primary { background: var(--um-green); color: white; border-color: var(--um-green); }
+    .um-btn-primary:hover { background: #237052; border-color: #237052; }
+    .um-btn-small { min-height: 25px; padding: 4px 7px; font-size: 10px; font-weight: 500; }
+    .um-btn-warn { border-color: #E0CDAF; color: #95682B; }
+    .um-btn-warn:hover { background: #FFF7EA; }
+    .um-alert { margin-bottom: 12px; padding: 10px 14px; font-size: 12px; border: 1px solid #CDE5D2; background: #F0F8F1; color: #287044; }
+    .um-alert-error { border-color: #E9C9C9; background: #FFF3F3; color: #9A3535; }
+    .um-alert ul { margin: 4px 0 0; padding-left: 18px; list-style: disc; }
+    .um-create, .um-filter { margin-bottom: 13px; padding: 14px; }
+    .um-create-head {
+        display:flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+        padding-bottom: 10px; margin-bottom: 13px; border-bottom: 1px solid #E2E9E4;
+    }
+    .um-create-head h2 { margin: 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+    .um-create-head p { margin: 4px 0 0; color: var(--um-muted); font-size: 10px; }
+    .um-form-grid { display:grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .um-field { min-width: 0; }
+    .um-label { display: block; margin: 0 0 5px; font-size: 10px; font-weight: 600; color: #526D5E; }
+    .um-input {
+        display: block; height: 34px; width: 100%; box-sizing: border-box; min-width: 0;
+        padding: 6px 10px; border: 1px solid #D4DED7; border-radius: 0;
+        background: #fff; color: #405A4D; font-size: 11px;
+    }
+    .um-input::placeholder { color: #85938B; }
+    .um-page :is(a, button, input, select):focus-visible, .um-dialog :is(button, select):focus-visible {
+        outline: 2px solid #6D9C7B; outline-offset: 2px;
+    }
+    .um-input:focus { border-color: #6D9C7B; }
+    .um-create-actions { display:flex; align-items:center; flex-wrap:wrap; gap: 7px; margin-top: 14px; }
+    .um-search { display: flex; }
+    .um-search .um-input { border-right: 0; }
+    .um-search-btn { flex: 0 0 34px; padding: 0; height: 34px; border-color: #D4DED7; }
+    .um-search-btn svg { width: 15px; height: 15px; }
+    .um-filter-reset { margin-top: 8px; display: flex; justify-content: flex-end; }
+    .um-reset { font-size: 10px; color: #355D47; text-decoration: underline; }
+    .um-tabs { display: flex; gap: 8px; align-items: end; border-bottom: 1px solid #DCE5DE; margin-bottom: 10px; }
+    .um-tab {
+        display: inline-flex; align-items: center; gap: 5px; padding: 10px 14px 8px;
+        border-bottom: 2px solid transparent; margin-bottom: -1px;
+        color: #829188; font-weight: 500; font-size: 11px; text-decoration: none;
+    }
+    .um-tab:hover { background: #E9F0EB; color: #315B46; }
+    .um-tab-active { color: var(--um-green); border-bottom-color: #315B46; font-weight: 700; }
+    .um-count { color: #718078; background: #E9F0EB; font-size: 9px; line-height: 1.2; padding: 2px 5px; }
+    .um-table-wrap { overflow-x: auto; }
+    .um-table { width: 100%; min-width: 790px; border-collapse: collapse; table-layout: auto; text-align:left; }
+    .um-table th, .um-table td { border: 1px solid #E2E9E4; padding: 10px 11px; vertical-align: middle; }
+    .um-table th { background: #E9F0EB; color: #415C4D; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
+    .um-table td { color: #405A4D; font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
+    .um-table td:first-child { font-weight: 600; color: #173D30; }
+    .um-table tbody tr:hover { background: #F8FAF8; }
+    .um-status { display:inline-block; padding: 4px 7px; font-size: 10px; font-weight: 600; white-space: nowrap; }
+    .um-status-active { color: #287044; background: #E0F1E5; }
+    .um-status-inactive { color: #718076; background: #F0F2F0; }
+    .um-actions { display:flex; gap: 5px; align-items:center; white-space: nowrap; }
+    .um-actions form { margin: 0; }
+    .um-empty { text-align: center; padding: 30px 12px !important; color: #819187 !important; font-weight: 400 !important; }
+    .um-pagination { padding: 10px 13px; border-top: 1px solid #E2E9E4; }
+    .um-dialog {
+        position: fixed; inset: 0; margin: auto; width: min(400px, calc(100% - 32px));
+        max-width: 100%; padding: 19px; background: white; color: #173D30;
+        border: 1px solid #CBD9CF; border-radius: 0; box-sizing: border-box;
+    }
+    .um-dialog::backdrop { background: rgba(11,55,45,.45); }
+    .um-dialog h2 { font-size: 16px; font-weight: 600; margin: 0 0 8px; }
+    .um-dialog p { font-size: 12px; margin: 0 0 16px; color: #74877B; overflow-wrap: anywhere; }
+    @media (min-width: 768px) {
+        .um-form-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
+    }
+    @media (max-width: 480px) {
+        .um-header h1 { font-size: 20px; }
+        .um-tab { padding-inline: 10px; }
+    }
+</style>
+@endpush
+
 @section('content')
-<div class="space-y-6 text-[#29483D]">
+<div class="um-page">
 
-    {{-- PAGE HEADER --}}
-    <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+    {{-- HEADER: Tambah Pengguna is only available on the Petugas tab. --}}
+    <header class="um-header">
         <div>
-            <div class="mb-2 flex items-center gap-2 text-[10px] text-[#84968B]">
-                            <p class="mb-2 text-[10px] font-bold uppercase tracking-[0.15em] text-[#668977]">
-                Administrasi Kebun Raya Mangrove
-            </p>
-            </div>
-
-            <h1 class="text-2xl font-bold tracking-tight text-[#073B2D]">
-                Manajemen Pengguna
-            </h1>
-
-            <p class="mt-1.5 text-xs text-[#829188]">
-                Kelola akun wisatawan dan petugas Kebun Raya Mangrove.
-            </p>
+            <p class="um-kicker">Administrasi Kebun Raya Mangrove</p>
+            <h1>Manajemen Pengguna</h1>
+            <p class="um-subtitle">Kelola akun wisatawan dan petugas.</p>
         </div>
-    </div>
 
-    {{-- NOTIFIKASI --}}
+        @if ($tab === 'petugas')
+            <a href="{{ route('admin.pengguna.index', array_merge($listQuery, ['create' => 1])) }}"
+               class="um-btn um-btn-primary"
+               @if($showCreate) aria-current="true" @endif>
+                + Tambah Pengguna
+            </a>
+        @endif
+    </header>
+
+    {{-- FEEDBACK --}}
     @if (session('success'))
-        <div class="flex items-center gap-3 rounded-xl border border-[#CDE5D2] bg-[#F0F8F1] px-4 py-3 text-xs text-[#287044]">
-            <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#DCEFE0] font-bold">✓</span>
-            {{ session('success') }}
-        </div>
+        <div class="um-alert" role="status">{{ session('success') }}</div>
     @endif
-
     @if (session('error'))
-        <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
-            {{ session('error') }}
-        </div>
+        <div class="um-alert um-alert-error" role="alert">{{ session('error') }}</div>
     @endif
-
     @if ($errors->any())
-        <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
-            <p class="font-bold">Periksa kembali input:</p>
-            <ul class="mt-2 list-disc pl-5">
+        <div class="um-alert um-alert-error" role="alert">
+            <strong>Periksa kembali input:</strong>
+            <ul>
                 @foreach ($errors->all() as $error)
                     <li>{{ $error }}</li>
                 @endforeach
@@ -49,400 +166,245 @@
         </div>
     @endif
 
-    @if ($tab === 'petugas')
-        <div class="rounded-xl border border-[#E0E9E2] bg-white p-5 shadow-sm">
-
-            <h3 class="mb-1 text-sm font-bold text-[#173F30]">
-                Tambah Akun Petugas
-            </h3>
-
-            <p class="mb-4 text-[10px] text-[#829188]">
-                Buat akun baru untuk petugas Kebun Raya Mangrove.
-            </p>
-
-            <form
-                action="{{ route('admin.pengguna.store') }}"
-                method="POST"
-                class="grid grid-cols-1 gap-4 md:grid-cols-2"
-            >
+    {{-- FORM CREATE: not rendered until the staff-only button is clicked. --}}
+    @if ($showCreate)
+        <section class="um-panel um-create" aria-labelledby="staff-create-heading">
+            <div class="um-create-head">
+                <div>
+                    <h2 id="staff-create-heading">Tambah Akun Petugas</h2>
+                    <p>Buat akun baru khusus petugas Kebun Raya Mangrove.</p>
+                </div>
+                <a href="{{ route('admin.pengguna.index', $listQuery) }}" class="um-reset">Tutup</a>
+            </div>
+            <form id="staff-create-form" action="{{ route('admin.pengguna.store') }}" method="POST">
                 @csrf
-
-                <div>
-                    <label class="mb-2 block text-[10px] font-semibold">
-                        Nama Lengkap
-                    </label>
-                    <input
-                        type="text"
-                        name="name"
-                        value="{{ old('name') }}"
-                        required
-                        maxlength="255"
-                        class="h-10 w-full rounded-lg border border-[#DCE6DF] px-3 text-xs"
-                        placeholder="Nama petugas"
-                    >
+                <div class="um-form-grid">
+                    <div class="um-field">
+                        <label class="um-label" for="staff-name">Nama Lengkap *</label>
+                        <input class="um-input" type="text" id="staff-name" name="name"
+                               value="{{ old('name') }}" maxlength="255" required placeholder="Nama petugas" autocomplete="off">
+                    </div>
+                    <div class="um-field">
+                        <label class="um-label" for="staff-email">Email *</label>
+                        <input class="um-input" type="email" id="staff-email" name="email"
+                               value="{{ old('email') }}" maxlength="255" required placeholder="petugas@email.com" autocomplete="off">
+                    </div>
+                    <div class="um-field">
+                        <label class="um-label" for="staff-phone">Nomor Telepon</label>
+                        <input class="um-input" type="tel" id="staff-phone" name="phone"
+                               value="{{ old('phone') }}" maxlength="20" placeholder="08xxxxxxxxxx" autocomplete="off">
+                    </div>
+                    <div class="um-field">
+                        <label class="um-label" for="staff-password">Password *</label>
+                        <input class="um-input" type="password" id="staff-password" name="password"
+                               required minlength="8" placeholder="Minimal 8 karakter" autocomplete="new-password">
+                    </div>
+                    <div class="um-field">
+                        <label class="um-label" for="staff-password-confirmation">Konfirmasi Password *</label>
+                        <input class="um-input" type="password" id="staff-password-confirmation"
+                               name="password_confirmation" required minlength="8" placeholder="Ulangi password" autocomplete="new-password">
+                    </div>
+                    <div class="um-field">
+                        <label class="um-label" for="staff-role-display">Role</label>
+                        {{-- Display only; the controller sets role='petugas' regardless of request data. --}}
+                        <input class="um-input" type="text" id="staff-role-display" value="Petugas" readonly>
+                    </div>
                 </div>
-
-                <div>
-                    <label class="mb-2 block text-[10px] font-semibold">
-                        Email
-                    </label>
-                    <input
-                        type="email"
-                        name="email"
-                        value="{{ old('email') }}"
-                        required
-                        class="h-10 w-full rounded-lg border border-[#DCE6DF] px-3 text-xs"
-                        placeholder="petugas@email.com"
-                    >
+                <div class="um-create-actions">
+                    <button type="submit" class="um-btn um-btn-primary">Simpan Pengguna</button>
+                    <a href="{{ route('admin.pengguna.index', $listQuery) }}" class="um-btn">Batal</a>
                 </div>
-
-                <div>
-                    <label class="mb-2 block text-[10px] font-semibold">
-                        Nomor Telepon
-                    </label>
-                    <input
-                        type="text"
-                        name="phone"
-                        value="{{ old('phone') }}"
-                        class="h-10 w-full rounded-lg border border-[#DCE6DF] px-3 text-xs"
-                        placeholder="08xxxxxxxxxx"
-                    >
-                </div>
-
-                <div>
-                    <label class="mb-2 block text-[10px] font-semibold">
-                        Password
-                    </label>
-                    <input
-                        type="password"
-                        name="password"
-                        required
-                        minlength="8"
-                        class="h-10 w-full rounded-lg border border-[#DCE6DF] px-3 text-xs"
-                        placeholder="Minimal 8 karakter"
-                    >
-                </div>
-
-                <div>
-                    <label class="mb-2 block text-[10px] font-semibold">
-                        Konfirmasi Password
-                    </label>
-                    <input
-                        type="password"
-                        name="password_confirmation"
-                        required
-                        class="h-10 w-full rounded-lg border border-[#DCE6DF] px-3 text-xs"
-                        placeholder="Ulangi password"
-                    >
-                </div>
-
-                <div class="flex items-end">
-                    <button
-                        type="submit"
-                        class="rounded-lg bg-[#0B4936] px-5 py-2.5 text-[11px] font-semibold text-white hover:opacity-90"
-                    >
-                        + Tambah Petugas
-                    </button>
-                </div>
-
             </form>
-        </div>
+        </section>
     @endif
 
-    {{-- FILTER PENGGUNA --}}
-    <div class="rounded-xl border border-[#E0E9E2] bg-white p-5 shadow-sm">
-
-        <form method="GET" action="{{ route('admin.pengguna.index') }}"
-              class="grid grid-cols-1 gap-4 md:grid-cols-3">
-
+    {{-- FILTER --}}
+    <div class="um-panel um-filter">
+        <form id="user-filter-form" method="GET" action="{{ route('admin.pengguna.index') }}">
             <input type="hidden" name="tab" value="{{ $tab }}">
+            <div class="um-form-grid">
+                <div class="um-field">
+                    <label for="filter-search" class="um-label">Cari Pengguna</label>
+                    <div class="um-search">
+                        <input class="um-input" id="filter-search" type="search" name="search"
+                               value="{{ request('search') }}" placeholder="Nama / email / no. telepon">
+                        <button type="submit" class="um-btn um-search-btn" aria-label="Cari pengguna">
+                            <x-admin-icon name="search" />
+                        </button>
+                    </div>
+                </div>
 
-            <div>
-                <label class="mb-2 block text-[10px] font-semibold text-[#526D5E]">
-                    Cari Pengguna
-                </label>
+                <div class="um-field">
+                    <label for="filter-status" class="um-label">Status</label>
+                    <select class="um-input" id="filter-status" name="status" data-auto-filter>
+                        <option value="">Semua</option>
+                        <option value="1" @selected((string) request('status') === '1')>Aktif</option>
+                        <option value="0" @selected((string) request('status') === '0')>Nonaktif</option>
+                    </select>
+                </div>
 
-                <div class="relative">
-
-                    <input
-                        type="text"
-                        name="search"
-                        value="{{ request('search') }}"
-                        placeholder="Nama, email, atau nomor telepon"
-                        class="h-10 w-full rounded-lg border border-[#DCE6DF] bg-[#FAFCFA] px-3 text-[11px] outline-none transition focus:border-[#6D9C7B] focus:bg-white"
-                    >
+                <div class="um-field">
+                    <label for="filter-activity" class="um-label">Aktivitas Terakhir</label>
+                    <input class="um-input" id="filter-activity" type="date" name="activity_date"
+                           value="{{ request('activity_date') }}" data-auto-filter>
                 </div>
             </div>
 
-            <div>
-                <label class="mb-2 block text-[10px] font-semibold text-[#526D5E]">
-                    Status Akun
-                </label>
+            @if ($hasFilters)
+                <div class="um-filter-reset">
+                    <a class="um-reset" href="{{ route('admin.pengguna.index', ['tab' => $tab]) }}">Reset filter</a>
+                </div>
+            @endif
 
-                <select name="status"
-                        class="h-10 w-full align-top rounded-lg border border-[#DCE6DF] bg-[#FAFCFA] px-3 text-[11px] outline-none transition focus:border-[#6D9C7B] focus:ring-2 focus:ring-[#6D9C7B]/10">
-                    <option value="">Semua Status</option>
-                    <option value="1" @selected(request('status') === '1')>Aktif</option>
-                    <option value="0" @selected(request('status') === '0')>Nonaktif</option>
-                </select>
-            </div>
-
-            <div>
-                <label class="mb-2 block text-[10px] font-semibold text-[#526D5E]">
-                    Aktivitas Terakhir
-                </label>
-
-                <input
-                    type="date"
-                    name="activity_date"
-                    value="{{ request('activity_date') }}"
-                    class="h-10 w-full rounded-lg border border-[#DCE6DF] bg-[#FAFCFA] px-3 text-[11px] outline-none transition focus:border-[#6D9C7B] focus:ring-2 focus:ring-[#6D9C7B]/10"
-                >
-            </div>
-
-            <div class="flex items-center justify-start gap-3 md:col-span-3">
-    <button
-        type="submit"
-        style="background-color: #0B4936; color: #FFFFFF;"
-        class="rounded-lg px-5 py-2.5 text-[11px] font-semibold transition hover:opacity-90"
-    >
-        Terapkan Filter
-    </button>
-
-    <a
-        href="{{ route('admin.pengguna.index', ['tab' => $tab]) }}"
-        style="background-color: #A63D40; color: #FFFFFF;"
-        class="rounded-lg px-5 py-2.5 text-[11px] font-semibold transition hover:opacity-90"
-    >
-        Reset
-    </a>
-</div>
-
+            <noscript>
+                <div class="um-create-actions">
+                    <button type="submit" class="um-btn um-btn-primary">Terapkan Filter</button>
+                </div>
+            </noscript>
         </form>
     </div>
 
- {{-- DAFTAR PENGGUNA --}}
-<div class="space-y-4">
-
-    {{-- JUDUL DAN TAB --}}
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-
-        <h3 class="text-sm font-bold text-[#173F30]">
-            Daftar Pengguna
-        </h3>
-
-        <div class="flex items-center gap-2">
-
-            {{-- TAB WISATAWAN --}}
-            <a
-                href="{{ route('admin.pengguna.index', array_merge(request()->query(), ['tab' => 'wisatawan'])) }}"
-                style="{{ $tab === 'wisatawan'
-                    ? 'background-color: #0B4936; color: #FFFFFF;'
-                    : 'background-color: #FFFFFF; color: #829188; border: 1px solid #DCE6DF;' }}"
-                class="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-[11px] font-semibold transition"
-            >
-                Wisatawan
-
-                <span
-                    style="{{ $tab === 'wisatawan'
-                        ? 'background-color: rgba(255,255,255,0.15); color: #FFFFFF;'
-                        : 'background-color: #EAF0EB; color: #718078;' }}"
-                    class="rounded-md px-1.5 py-0.5 text-[9px]"
-                >
-                    {{ $jumlahWisatawan }}
-                </span>
+    {{-- TAB NAVIGATION --}}
+    <nav class="um-tabs" aria-label="Jenis pengguna">
+        @foreach ($tabs as $value => $option)
+            <a href="{{ route('admin.pengguna.index', array_merge($filterQuery, ['tab' => $value])) }}"
+               class="um-tab {{ $tab === $value ? 'um-tab-active' : '' }}"
+               @if ($tab === $value) aria-current="page" @endif>
+                {{ $option['label'] }}
+                <span class="um-count">{{ $option['count'] }}</span>
             </a>
+        @endforeach
+    </nav>
 
-            {{-- TAB PETUGAS --}}
-            <a
-                href="{{ route('admin.pengguna.index', array_merge(request()->query(), ['tab' => 'petugas'])) }}"
-                style="{{ $tab === 'petugas'
-                    ? 'background-color: #0B4936; color: #FFFFFF;'
-                    : 'background-color: #FFFFFF; color: #829188; border: 1px solid #DCE6DF;' }}"
-                class="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-[11px] font-semibold transition"
-            >
-                Petugas
-
-                <span
-                    style="{{ $tab === 'petugas'
-                        ? 'background-color: rgba(255,255,255,0.15); color: #FFFFFF;'
-                        : 'background-color: #EAF0EB; color: #718078;' }}"
-                    class="rounded-md px-1.5 py-0.5 text-[9px]"
-                >
-                    {{ $jumlahPetugas }}
-                </span>
-            </a>
-
-        </div>
-    </div>
-
-    {{-- TABEL --}}
-    <div class="overflow-hidden rounded-xl border border-[#DCE5DF] bg-white shadow-sm">
-        <div class="overflow-x-auto">
-            <table class="w-full min-w-[820px] border-collapse text-left">
-
-                <thead style="background-color: #E5F0E7;">
-                    <tr class="text-[9px] font-bold uppercase tracking-[0.08em] text-[#718579]">
-                        <th class="px-5 py-4">Nama Pengguna</th>
-                        <th class="px-4 py-4">Email</th>
-                        <th class="px-4 py-4">No. Telepon</th>
-                        <th class="px-4 py-4">Role</th>
-                        <th class="px-4 py-4">Status</th>
-                        <th class="px-4 py-4">Aktivitas Terakhir</th>
-                        <th class="px-4 py-4">Aksi</th>
+    {{-- TABLE --}}
+    <section class="um-panel" aria-label="Daftar Pengguna">
+        <div class="um-table-wrap">
+            <table class="um-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Nama</th>
+                        <th scope="col">Email</th>
+                        <th scope="col">No. Telepon</th>
+                        <th scope="col">Role</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Aktivitas Terakhir</th>
+                        <th scope="col">Aksi</th>
                     </tr>
                 </thead>
-
-                <tbody class="divide-y divide-[#EDF1ED]">
-
+                <tbody>
                     @forelse ($pengguna as $user)
-                        <tr class="group text-[10px] transition hover:bg-[#F9FBF9]">
-
-                            {{-- NAMA --}}
-                            <td class="px-5 py-4">
-                                <div class="flex items-center gap-3">
-                                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E8F1E9] text-[11px] font-bold text-[#28684C]">
-                                        {{ strtoupper(substr($user->name, 0, 1)) }}
-                                    </div>
-
-                                    <div class="min-w-0">
-                                        <p class="max-w-[180px] truncate font-bold text-[#254A38]">
-                                            {{ $user->name }}
-                                        </p>
-                                        <p class="mt-1 text-[9px] text-[#9AA79F]">
-                                            ID #{{ $user->id }}
-                                        </p>
-                                    </div>
-                                </div>
-                            </td>
-
-                            {{-- EMAIL --}}
-                            <td class="px-4 py-4 text-[#61766A]">
-                                {{ $user->email }}
-                            </td>
-
-                            {{-- TELEPON --}}
-                            <td class="px-4 py-4 text-[#61766A]">
-                                {{ $user->phone ?? '-' }}
-                            </td>
-
-                            {{-- ROLE --}}
-                            <td class="px-4 py-4">
-                                <span class="rounded-md bg-[#EEF3EF] px-2.5 py-1 text-[9px] font-semibold text-[#496B56]">
-                                    {{ ucfirst($user->role) }}
+                        <tr>
+                            <td>{{ $user->name }}</td>
+                            <td>{{ $user->email }}</td>
+                            <td>{{ $user->phone ?? '—' }}</td>
+                            <td>{{ ucfirst($user->role) }}</td>
+                            <td>
+                                <span class="um-status {{ $user->is_active ? 'um-status-active' : 'um-status-inactive' }}">
+                                    {{ $user->is_active ? 'Aktif' : 'Nonaktif' }}
                                 </span>
                             </td>
-
-                            {{-- STATUS --}}
-                            <td class="px-4 py-4">
-                                @if ($user->is_active)
-                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-[#E8F4E9] px-2.5 py-1 text-[9px] font-semibold text-[#287044]">
-                                        <span class="h-1.5 w-1.5 rounded-full bg-[#399653]"></span>
-                                        Aktif
-                                    </span>
-                                @else
-                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-[#F0F1EF] px-2.5 py-1 text-[9px] font-semibold text-[#778078]">
-                                        <span class="h-1.5 w-1.5 rounded-full bg-[#929B93]"></span>
-                                        Nonaktif
-                                    </span>
-                                @endif
-                            </td>
-
-                            {{-- AKTIVITAS --}}
-                            <td class="px-4 py-4 text-[#718579]">
+                            <td>
                                 @if ($user->last_activity)
                                     {{ date('d M Y', $user->last_activity) }}
                                 @else
-                                    <span class="text-[#A2ADA5]">Belum ada aktivitas</span>
+                                    <span title="Belum ada aktivitas">—</span>
                                 @endif
                             </td>
+                            <td>
+                                <div class="um-actions">
+                                    <a href="{{ route('admin.pengguna.show', $user->id) }}" class="um-btn um-btn-small">Lihat</a>
 
-                            {{-- AKSI --}}
-                            <td class="px-4 py-4">
-                                <div class="flex items-center gap-1.5 whitespace-nowrap">
-<a href="{{ route('admin.pengguna.show', $user->id) }}"
-   class="text-sm font-semibold text-[#176B45] hover:underline">
-    Lihat
-</a>
+                                    @if ($user->role !== 'admin')
+                                        <button type="button" class="um-btn um-btn-small"
+                                                data-edit-role
+                                                data-action="{{ route('admin.pengguna.update-role', $user->id) }}"
+                                                data-current-role="{{ $user->role }}"
+                                                data-user-name="{{ $user->name }}">
+                                            Edit Role
+                                        </button>
 
-<form action="{{ route('admin.pengguna.update-role', $user->id) }}"
-      method="POST"
-      class="inline">
-    @csrf
-    @method('PATCH')
-
-    <select name="role"
-            onchange="this.form.submit()"
-            class="rounded-md border border-[#DCE6DF] px-2 py-1.5 text-[9px] font-semibold text-[#496B56] focus:outline-none">
-
-        <option value="wisatawan" {{ $user->role === 'wisatawan' ? 'selected' : '' }}>
-            Wisatawan
-        </option>
-
-        <option value="petugas" {{ $user->role === 'petugas' ? 'selected' : '' }}>
-            Petugas
-        </option>
-
-    </select>
-</form>
-
-                                    <form action="{{ route('admin.pengguna.update-status', $user->id) }}"
-      method="POST"
-      class="inline"
-      onsubmit="return confirm('Apakah Anda yakin ingin {{ $user->is_active ? 'menonaktifkan' : 'mengaktifkan' }} akun ini?')">
-    @csrf
-    @method('PATCH')
-
-    @if ($user->is_active)
-        <button type="submit"
-                class="rounded-md border border-[#EBDCC5] bg-[#FFFAF1] px-2 py-1.5 text-[9px] font-semibold text-[#A36D28] hover:bg-[#FFF2D9]">
-            Nonaktifkan
-        </button>
-    @else
-        <button type="submit"
-                class="rounded-md border border-[#DCE6DF] bg-white px-2 py-1.5 text-[9px] font-semibold text-[#496B56] hover:bg-[#F1F7F2]">
-            Aktifkan
-        </button>
-    @endif
-</form>
+                                        <form action="{{ route('admin.pengguna.update-status', $user->id) }}"
+                                              method="POST"
+                                              onsubmit="return confirm('Apakah Anda yakin ingin {{ $user->is_active ? 'menonaktifkan' : 'mengaktifkan' }} akun ini?')">
+                                            @csrf
+                                            @method('PATCH')
+                                            <button type="submit" class="um-btn um-btn-small {{ $user->is_active ? 'um-btn-warn' : '' }}">
+                                                {{ $user->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
+                                            </button>
+                                        </form>
+                                    @endif
                                 </div>
                             </td>
-
                         </tr>
-
                     @empty
                         <tr>
-                            <td colspan="7" class="px-5 py-16 text-center">
-                                <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#F0F5F0] text-[#829B89]">
-                                    <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-                                        <circle cx="11" cy="11" r="7"/>
-                                        <path d="m20 20-4-4"/>
-                                    </svg>
-                                </div>
-
-                                <p class="mt-3 text-xs font-bold text-[#496457]">
-                                    Pengguna tidak ditemukan
-                                </p>
-
-                                <p class="mt-1 text-[10px] text-[#9AA79F]">
-                                    Tidak ada data {{ $tab }} yang sesuai dengan filter.
-                                </p>
-                            </td>
+                            <td colspan="7" class="um-empty">Tidak ada pengguna {{ $tab }} yang sesuai dengan filter.</td>
                         </tr>
                     @endforelse
-
                 </tbody>
             </table>
         </div>
+        @if ($pengguna->hasPages())
+            <div class="um-pagination">{{ $pengguna->links() }}</div>
+        @endif
+    </section>
 
-{{-- PAGINATION --}}
-@if ($pengguna->hasPages())
-    <div class="flex flex-col justify-between gap-3 border-t border-[#E8EEE9] px-5 py-4 sm:flex-row sm:items-center">
-        {{ $pengguna->links() }}
-    </div>
-@endif
-
-    </div>
-
+    {{-- Single role editor, only opened by the relevant row's Edit Role button. --}}
+    <dialog class="um-dialog" id="edit-role-dialog" aria-labelledby="edit-role-heading">
+        <h2 id="edit-role-heading">Edit Role</h2>
+        <p id="edit-role-user"></p>
+        <form id="edit-role-form" method="POST">
+            @csrf
+            @method('PATCH')
+            <label for="edit-role-select" class="um-label">Role Pengguna</label>
+            <select class="um-input" name="role" id="edit-role-select" required>
+                <option value="wisatawan">Wisatawan</option>
+                <option value="petugas">Petugas</option>
+            </select>
+            <div class="um-create-actions">
+                <button type="submit" class="um-btn um-btn-primary">Simpan Perubahan</button>
+                <button type="button" id="cancel-edit-role" class="um-btn">Batal</button>
+            </div>
+        </form>
+    </dialog>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const filterForm = document.getElementById('user-filter-form');
+    filterForm.querySelectorAll('[data-auto-filter]').forEach(input => {
+        input.addEventListener('change', () => filterForm.requestSubmit());
+    });
+
+    const roleDialog = document.getElementById('edit-role-dialog');
+    const roleForm = document.getElementById('edit-role-form');
+    const roleSelect = document.getElementById('edit-role-select');
+    const originalRole = { value: null };
+
+    document.querySelectorAll('[data-edit-role]').forEach(button => {
+        button.addEventListener('click', () => {
+            roleForm.action = button.dataset.action;
+            originalRole.value = button.dataset.currentRole;
+            roleSelect.value = originalRole.value;
+            document.getElementById('edit-role-user').textContent = button.dataset.userName;
+            roleDialog.showModal();
+        });
+    });
+
+    document.getElementById('cancel-edit-role').addEventListener('click', () => roleDialog.close());
+
+    roleForm.addEventListener('submit', event => {
+        if (roleSelect.value === originalRole.value) {
+            event.preventDefault();
+            roleDialog.close();
+            return;
+        }
+        if (!window.confirm('Apakah Anda yakin ingin mengubah role pengguna ini?')) {
+            event.preventDefault();
+        }
+    });
+});
+</script>
+@endpush

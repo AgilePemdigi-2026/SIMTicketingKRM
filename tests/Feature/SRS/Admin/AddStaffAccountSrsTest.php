@@ -20,14 +20,36 @@ class AddStaffAccountSrsTest extends PostgresTicketTestCase
             'tab' => 'petugas',
         ]));
 
-        // Then: the staff management page is displayed.
+        // Then: the staff list is displayed without the creation form.
         $response->assertOk()
             ->assertSee('Manajemen Pengguna')
-            ->assertSee('Tambah Akun Petugas')
-            ->assertSee('+ Tambah Petugas');
+            ->assertSee('+ Tambah Pengguna')
+            ->assertDontSee('id="staff-create-form"', false);
 
-        // When: the admin submits a new staff account.
-        $response = $this->post(route('admin.pengguna.store'), [
+        // The tourist tab does not offer creation, even with a create parameter.
+        $this->get(route('admin.pengguna.index', [
+            'tab' => 'wisatawan',
+            'create' => 1,
+        ]))
+            ->assertOk()
+            ->assertDontSee('+ Tambah Pengguna')
+            ->assertDontSee('id="staff-create-form"', false);
+
+        // When: the admin clicks Tambah Pengguna on the staff tab.
+        $createUrl = route('admin.pengguna.index', [
+            'tab' => 'petugas',
+            'create' => 1,
+        ]);
+
+        $this->get($createUrl)
+            ->assertOk()
+            ->assertSee('Tambah Akun Petugas')
+            ->assertSee('id="staff-create-form"', false)
+            ->assertSee('Simpan Pengguna');
+
+        // When: the admin submits a new account, a supplied role cannot override staff.
+        $response = $this->from($createUrl)->post(route('admin.pengguna.store'), [
+            'role' => 'wisatawan',
             'name' => 'Dimas Saputra',
             'email' => 'dimas.saputra@example.com',
             'phone' => '081377788899',
@@ -62,6 +84,7 @@ class AddStaffAccountSrsTest extends PostgresTicketTestCase
             'tab' => 'petugas',
         ]))
             ->assertOk()
+            ->assertDontSee('id="staff-create-form"', false)
             ->assertSee('Dimas Saputra')
             ->assertSee('dimas.saputra@example.com')
             ->assertSee('Petugas')

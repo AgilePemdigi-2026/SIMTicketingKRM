@@ -64,7 +64,7 @@
             @csrf
             @method('PUT')
 
-            {{-- NAMA, DURASI, KAPASITAS --}}
+            {{-- NAMA, HARGA, DURASI, KAPASITAS --}}
             <div class="grid gap-5 md:grid-cols-3">
 
                 <div>
@@ -84,6 +84,34 @@
                     >
 
                     @error('nama_wahana')
+                        <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div>
+                    <label for="harga"
+                           class="mb-2 block text-xs font-semibold text-[#415C4D]">
+                        Harga (Rp) <span class="text-red-500">*</span>
+                    </label>
+
+                    <input
+                        type="number"
+                        id="harga"
+                        name="harga"
+                        value="{{ old('harga', $wahana->harga) }}"
+                        min="0"
+                        max="9999999999"
+                        step="1"
+                        placeholder="Contoh: 20000"
+                        required
+                        class="w-full border border-[#D3DED5] bg-white px-3 py-3 text-sm text-[#244737] outline-none transition focus:border-[#22704D] focus:ring-1 focus:ring-[#22704D]"
+                    >
+
+                    <p class="mt-1 text-[11px] text-[#91A095]">
+                        Isi nominal rupiah tanpa titik atau koma.
+                    </p>
+
+                    @error('harga')
                         <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
                     @enderror
                 </div>

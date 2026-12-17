@@ -2,6 +2,36 @@
 
 @section('title', 'Manajemen Wahana - Kebun Raya Mangrove')
 
+@push('styles')
+<style>
+    .wahana-table th,
+    .wahana-table td {
+        border: 1px solid #E2E9E4;
+        padding: 10px 12px;
+        vertical-align: middle;
+    }
+
+    .wahana-table th {
+        background: #E9F0EB;
+        font-size: 11px;
+    }
+
+    .wahana-table td img {
+        width: 64px;
+        height: 45px;
+        object-fit: cover;
+        border-radius: 0;
+    }
+
+    .wahana-table td a,
+    .wahana-table td button {
+        padding: 5px 8px;
+        font-size: 11px;
+        white-space: nowrap;
+    }
+</style>
+@endpush
+
 @section('content')
 <div class="mx-auto max-w-[1500px]">
 
@@ -58,13 +88,14 @@
         </div>
 
         <div class="overflow-x-auto">
-            <table class="w-full min-w-[1050px] border-collapse text-left text-xs">
+            <table class="wahana-table w-full min-w-[980px] border-collapse text-left text-xs">
 
                 <thead class="bg-[#E9F0EB] text-[#4A695A]">
                     <tr class="uppercase tracking-[0.05em]">
                         <th class="px-4 py-4 font-bold">Foto</th>
                         <th class="px-4 py-4 font-bold">Nama Wahana</th>
                         <th class="px-4 py-4 font-bold">Deskripsi</th>
+                        <th class="px-4 py-4 font-bold">Harga</th>
                         <th class="px-4 py-4 font-bold">Durasi</th>
                         <th class="px-4 py-4 font-bold">Jam Operasional</th>
                         <th class="px-4 py-4 font-bold">Kapasitas</th>
@@ -108,10 +139,14 @@
                             <td class="max-w-[250px] px-4 py-4 leading-5">
                                 {{ $item->deskripsi ?: 'Belum ada deskripsi.' }}
                             </td>
+                            
+                            <td class="whitespace-nowrap px-4 py-3">
+                                Rp {{ number_format($item->harga, 0, ',', '.') }}
+                            </td>
 
                             {{-- DURASI --}}
                             <td class="whitespace-nowrap px-4 py-4">
-                                {{ $item->durasi }} detik
+                                {{ number_format($item->durasi / 60, 0, ',', '.') }} menit
                             </td>
 
                             {{-- JAM --}}
@@ -184,7 +219,7 @@
 
                     @empty
                         <tr>
-                            <td colspan="8" class="px-4 py-12 text-center text-sm text-[#84958A]">
+                            <td colspan="9" class="px-4 py-12 text-center text-sm text-[#84958A]">
                                 Belum ada data wahana.
                             </td>
                         </tr>

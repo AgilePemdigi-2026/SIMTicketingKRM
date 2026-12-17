@@ -51,8 +51,8 @@
         ],
         [
             'key' => 'attractions',
-            'title' => 'Laporan Pemakaian Wahana',
-            'description' => 'Statistik penggunaan wahana',
+            'title' => 'Laporan Penjualan Tiket Wahana',
+            'description' => 'Rekap tiket wahana yang telah dibayar',
             'icon' => 'bike',
         ],
         [
@@ -64,7 +64,7 @@
         [
             'key' => 'cancellations',
             'title' => 'Laporan Pembatalan',
-            'description' => 'Data transaksi dan reservasi batal',
+            'description' => 'Pembatalan dan kendala pembayaran transaksi / reservasi',
             'icon' => 'file',
         ],
     ];

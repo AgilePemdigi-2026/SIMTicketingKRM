@@ -25,6 +25,7 @@ class WahanaController extends Controller
     {
         $validated = $request->validate([
             'nama_wahana' => 'required|string|max:100',
+            'harga' => 'required|integer|min:0|max:9999999999',
             'durasi' => 'required|integer|min:1',
             'jam_buka' => 'required|date_format:H:i',
             'jam_tutup' => 'required|date_format:H:i',
@@ -57,6 +58,7 @@ class WahanaController extends Controller
     {
         $validated = $request->validate([
             'nama_wahana' => 'required|string|max:100',
+            'harga' => 'required|integer|min:0|max:9999999999',
             'durasi' => 'required|integer|min:1',
             'jam_buka' => 'required|date_format:H:i',
             'jam_tutup' => 'required|date_format:H:i',

@@ -403,7 +403,7 @@ class AdminCategorizedReportTest extends PostgresTicketTestCase
         return array_merge($this->customPeriod(), ['category' => $category]);
     }
 
-    public function test_all_seven_category_pages_and_totals(): void
+    public function test_all_nine_category_pages_and_totals(): void
     {
         $this->seedReport();
         $expected = [
@@ -414,6 +414,8 @@ class AdminCategorizedReportTest extends PostgresTicketTestCase
             'qris' => ['Total', '', '2 transaksi', '', '175000.00'],
             'reservations' => ['Total', '1 reservasi', '', 1, '', '', '75000.00', '75000.00'],
             'checkins' => ['Total', '', '', '', '1 check-in'],
+            'attractions' => ['Total', 0, 0, 0, '0.00'],
+            'cancellations' => ['Total', '0 pesanan/reservasi', '', '', '', '', '', ''],
         ];
         foreach ($expected as $category => $totals) {
             $response = $this->index($this->categoryFilters($category));
@@ -423,7 +425,7 @@ class AdminCategorizedReportTest extends PostgresTicketTestCase
         }
     }
 
-    public function test_category_index_links_and_unavailable_categories(): void
+    public function test_category_index_links_for_all_nine_categories(): void
     {
         $response = $this->index($this->customPeriod());
         foreach (\App\Services\CategorizedReportService::CATEGORIES as $category => $title) {
@@ -432,10 +434,12 @@ class AdminCategorizedReportTest extends PostgresTicketTestCase
                 $response->assertSee(route($route, $this->categoryFilters($category)));
             }
         }
-        $response->assertSee('Laporan Pemakaian Wahana')->assertSee('Laporan Pembatalan')->assertSee('Sumber data belum tersedia.');
+        $response->assertSee('Laporan Penjualan Tiket Wahana')
+            ->assertSee('Laporan Pembatalan')
+            ->assertDontSee('Sumber data belum tersedia.');
     }
 
-    public function test_all_seven_category_excel_downloads(): void
+    public function test_all_nine_category_excel_downloads(): void
     {
         $this->seedReport();
         foreach (array_keys(\App\Services\CategorizedReportService::CATEGORIES) as $category) {
@@ -459,7 +463,7 @@ class AdminCategorizedReportTest extends PostgresTicketTestCase
         }
     }
 
-    public function test_all_seven_category_pdf_downloads(): void
+    public function test_all_nine_category_pdf_downloads(): void
     {
         $this->seedReport();
         foreach (\App\Services\CategorizedReportService::CATEGORIES as $category => $title) {
@@ -471,9 +475,163 @@ class AdminCategorizedReportTest extends PostgresTicketTestCase
         }
     }
 
+    public function test_attraction_sales_use_paid_historical_ticket_category(): void
+    {
+        $addItem = static function (
+            TicketOrder $order,
+            string $name,
+            string $category,
+            int $adults,
+            int $children,
+            string $subtotal
+        ): void {
+            $order->items()->create([
+                'ticket_reference' => 'master:2',
+                'ticket_name' => $name,
+                'ticket_category' => $category,
+                'adult_quantity' => $adults,
+                'child_quantity' => $children,
+                'adult_unit_price' => '20000.00',
+                'child_unit_price' => '10000.00',
+                'subtotal' => $subtotal,
+            ]);
+        };
+
+        $addItem($this->createPaidOrder('50000.00'), 'Paket Wahana', 'Tiket Wahana', 2, 1, '50000.00');
+        $addItem($this->createPaidOrder('30000.00'), 'Sepeda Air', ' Wahana ', 1, 1, '30000.00');
+        $addItem($this->createPaidOrder('20000.00'), 'Tiket Masuk', 'Reguler', 1, 0, '20000.00');
+        $addItem($this->createOrder(['total' => '20000.00']), 'Belum Lunas', 'Tiket Wahana', 1, 0, '20000.00');
+        $addItem(
+            $this->createPaidOrder('20000.00', 'cash', 'online', '2026-11-23 16:59:59'),
+            'Di Luar Periode', 'Tiket Wahana', 1, 0, '20000.00'
+        );
+
+        $filters = $this->categoryFilters('attractions');
+        $response = $this->index($filters);
+        $response->assertOk()->assertSee('Laporan Penjualan Tiket Wahana');
+        $report = $response->viewData('report');
+        $this->assertSame([
+            ['Paket Wahana', 2, 1, 3, '50000.00'],
+            ['Sepeda Air', 1, 1, 2, '30000.00'],
+        ], $report['rows']);
+        $this->assertSame(['Total', 3, 2, 5, '80000.00'], $report['totals']);
+
+        $this->withWorkbook($this->excel($filters), function ($book) {
+            $sheet = $book->getActiveSheet();
+            $this->assertSame('Paket Wahana', $sheet->getCell('A7')->getValue());
+            $this->assertNumericCell($sheet, 'E9', '80000.00');
+        });
+        $this->assertPdfResponse($this->pdf($filters), 'laporan-attractions-20261124-20261124.pdf');
+    }
+
+    public function test_cancellation_report_counts_current_records_once_and_distinguishes_statuses(): void
+    {
+        $paymentFor = static function (TicketOrder $order, string $status) {
+            return $order->payment()->create([
+                'code' => (string) Str::uuid(),
+                'method' => 'qris',
+                'status' => $status,
+                'amount' => $order->total,
+            ]);
+        };
+        $attemptFor = static function ($payment, string $status) {
+            return $payment->gatewayAttempts()->create([
+                'reference_id' => (string) Str::uuid(),
+                'amount' => $payment->amount,
+                'currency' => 'IDR',
+                'status' => $status,
+            ]);
+        };
+
+        // Two attempts, but only the latest terminal attempt describes this record.
+        $cancelOrder = $this->createOrder(['transaction_number' => 'TEST-CANCEL']);
+        $payment = $paymentFor($cancelOrder, 'pending');
+        $attemptFor($payment, 'expired');
+        $attemptFor($payment, 'cancelled');
+
+        $failedOrder = $this->createOrder(['transaction_number' => 'TEST-FAILED']);
+        $paymentFor($failedOrder, 'failed');
+
+        $expiredOrder = $this->createOrder(['transaction_number' => 'TEST-EXPIRED']);
+        $attemptFor($paymentFor($expiredOrder, 'pending'), 'expired');
+
+        // A new pending QRIS attempt supersedes a cancelled attempt.
+        $retryOrder = $this->createOrder(['transaction_number' => 'TEST-RETRY']);
+        $retryPayment = $paymentFor($retryOrder, 'pending');
+        $attemptFor($retryPayment, 'cancelled');
+        $attemptFor($retryPayment, 'pending');
+
+        // Switching to cash makes earlier QRIS failures irrelevant.
+        $cashOrder = $this->createOrder(['transaction_number' => 'TEST-CASH']);
+        $cashPayment = $paymentFor($cashOrder, 'pending');
+        $attemptFor($cashPayment, 'cancelled');
+        $cashPayment->update(['method' => 'cash']);
+
+        // Paid transactions must not be classified from past QRIS failures.
+        $paidOrder = $this->createPaidOrder('50000.00', 'qris');
+        $attemptFor($paidOrder->payment, 'cancelled');
+
+        // Rejected transfer proof may be submitted again, not a cancellation.
+        $proofOrder = $this->createOrder(['transaction_number' => 'TEST-PROOF']);
+        $paymentFor($proofOrder, 'rejected');
+
+        // The reporting date is the update timestamp of the selected source.
+        $oldOrder = $this->createOrder(['transaction_number' => 'TEST-OLD']);
+        $oldAttempt = $attemptFor($paymentFor($oldOrder, 'pending'), 'cancelled');
+        $oldAttempt->forceFill([
+            'updated_at' => CarbonImmutable::parse('2026-11-23 16:59:59', 'UTC'),
+        ])->save();
+
+        // A reservation explicitly cancelled after an expiry still exposes both statuses.
+        $reservation = $this->createPaidReservation();
+        $reservation->payment()->update(['status' => 'pending', 'paid_at' => null]);
+        $reservation->update(['administrative_status' => 'cancelled']);
+        $reservation->payment()->first()->attempts()->create([
+            'reference_id' => (string) Str::uuid(),
+            'currency' => 'IDR',
+            'amount' => $reservation->total_amount,
+            'status' => 'expired',
+        ]);
+
+        $rejected = $this->createPaidReservation();
+        $rejected->payment()->update(['status' => 'pending', 'paid_at' => null]);
+        $rejected->update(['administrative_status' => 'rejected']);
+
+        $filters = $this->categoryFilters('cancellations');
+        $response = $this->index($filters);
+        $response->assertOk()->assertSee('Laporan Pembatalan');
+        $report = $response->viewData('report');
+        $rows = collect($report['rows'])->keyBy(0);
+
+        $this->assertCount(5, $report['rows']);
+        $this->assertCount(5, $rows);
+        $this->assertSame('Dibatalkan', $rows['TEST-CANCEL'][5]);
+        $this->assertSame('Percobaan QRIS Terakhir', $rows['TEST-CANCEL'][6]);
+        $this->assertSame('Gagal', $rows['TEST-FAILED'][5]);
+        $this->assertSame('Status Pembayaran', $rows['TEST-FAILED'][6]);
+        $this->assertSame('Kedaluwarsa', $rows['TEST-EXPIRED'][5]);
+        $this->assertSame('Dibatalkan', $rows[$reservation->invoice_number][5]);
+        $this->assertSame('Kedaluwarsa', $rows[$reservation->invoice_number][4]);
+        $this->assertSame('Ditolak', $rows[$rejected->invoice_number][5]);
+        $this->assertSame('Status Reservasi', $rows[$rejected->invoice_number][6]);
+        $this->assertFalse($rows->has('TEST-RETRY'));
+        $this->assertFalse($rows->has('TEST-CASH'));
+        $this->assertFalse($rows->has('TEST-PROOF'));
+        $this->assertFalse($rows->has('TEST-OLD'));
+        $this->assertFalse($rows->has((string) $paidOrder->code));
+        $this->assertSame(['Total', '5 pesanan/reservasi', '', '', '', '', '', ''], $report['totals']);
+
+        $this->withWorkbook($this->excel($filters), function ($book) {
+            $sheet = $book->getActiveSheet();
+            $this->assertSame('5 pesanan/reservasi', $sheet->getCell('B12')->getValue());
+            $this->assertSame('Waktu Pembaruan', $sheet->getCell('H6')->getValue());
+        });
+        $this->assertPdfResponse($this->pdf($filters), 'laporan-cancellations-20261124-20261124.pdf');
+    }
+
     public function test_unsupported_categories_are_rejected(): void
     {
-        foreach (['attractions', 'cancellations', 'invalid', ['cash']] as $category) {
+        foreach (['invalid', ['cash']] as $category) {
             $params = array_merge($this->customPeriod(), ['category' => $category]);
             $this->index($params)->assertNotFound();
             $this->excel($params)->assertNotFound();

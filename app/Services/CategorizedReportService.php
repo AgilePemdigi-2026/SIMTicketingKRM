@@ -17,6 +17,8 @@ class CategorizedReportService
         'qris' => 'Laporan Transaksi QRIS',
         'reservations' => 'Laporan Reservasi',
         'checkins' => 'Laporan Check-in',
+        'attractions' => 'Laporan Penjualan Tiket Wahana',
+        'cancellations' => 'Laporan Pembatalan',
     ];
 
     public function __construct(
@@ -70,6 +72,12 @@ class CategorizedReportService
             'checkins' => $this->checkins(
                 $db, $start, $end
             ),
+            'attractions' => $this->ticketSales(
+                $db, $start, $end, true
+            ),
+            'cancellations' => $this->cancellations(
+                $db, $start, $end
+            ),
         };
 
         return array_merge([
@@ -83,7 +91,8 @@ class CategorizedReportService
     private function ticketSales(
         Connection $db,
         CarbonImmutable $start,
-        CarbonImmutable $end
+        CarbonImmutable $end,
+        bool $attractionsOnly = false
     ): array {
         $records = $db->table('ticket_order_items as i')
             ->join(
@@ -102,6 +111,10 @@ class CategorizedReportService
             ->where('p.status', 'paid')
             ->where('p.paid_at', '>=', $start)
             ->where('p.paid_at', '<', $end)
+            ->when($attractionsOnly, fn ($query) => $query->whereRaw(
+                'LOWER(TRIM(i.ticket_category)) IN (?, ?)',
+                ['tiket wahana', 'wahana']
+            ))
             ->selectRaw(
                 'i.ticket_name,
                 SUM(i.adult_quantity) AS adults,
@@ -124,11 +137,12 @@ class CategorizedReportService
         $children = array_sum(array_column($rows, 2));
 
         return [
-            'description' =>
-                'Penjualan tiket berdasarkan pembayaran lunas.',
+            'description' => $attractionsOnly
+                ? 'Penjualan tiket kategori wahana berdasarkan pembayaran lunas.'
+                : 'Penjualan tiket berdasarkan pembayaran lunas.',
             'basis' => 'Tanggal pembayaran lunas (WIB)',
             'columns' => [
-                'Jenis Tiket',
+                $attractionsOnly ? 'Jenis Tiket Wahana' : 'Jenis Tiket',
                 'Dewasa',
                 'Anak',
                 'Total Tiket',
@@ -148,6 +162,10 @@ class CategorizedReportService
             'notes' => [
                 'Hanya pesanan dengan pembayaran lunas.',
                 'Nominal menggunakan subtotal item tiket.',
+                ...($attractionsOnly ? [
+                    'Menggunakan kategori historis Tiket Wahana atau Wahana yang tersimpan pada item pesanan.',
+                    'Jumlah dihitung per jenis tiket, bukan pemakaian aktual per wahana. Paket tidak dipecah atau dihitung berulang per wahana.',
+                ] : []),
             ],
         ];
     }
@@ -512,6 +530,173 @@ class CategorizedReportService
                 'Token QR dan identitas wisatawan tidak diekspor.',
             ],
         ];
+    }
+
+    /**
+     * Current cancellation / failed-payment state by business record.
+     * A failed QRIS attempt does not prove an order was cancelled or refunded.
+     */
+    private function cancellations(
+        Connection $db,
+        CarbonImmutable $start,
+        CarbonImmutable $end
+    ): array {
+        $rows = array_merge(
+            $this->cancellationRecords($db, false, $start, $end),
+            $this->cancellationRecords($db, true, $start, $end),
+        );
+
+        usort($rows, static fn ($a, $b) =>
+            strcmp($b[7], $a[7])
+            ?: strcmp($a[1], $b[1])
+            ?: strcmp($a[0], $b[0])
+        );
+
+        return [
+            'description' =>
+                'Status pembatalan transaksi dan reservasi serta kendala pembayaran yang masih tercatat saat laporan dibuat.',
+            'basis' => 'Waktu pembaruan terakhir pada sumber status (WIB)',
+            'columns' => [
+                'No. Transaksi / Invoice',
+                'Jenis',
+                'Status Pesanan / Reservasi',
+                'Status Pembayaran',
+                'Status QRIS Terakhir',
+                'Status Dilaporkan',
+                'Sumber Status',
+                'Waktu Pembaruan',
+            ],
+            'types' => [
+                'text', 'text', 'text', 'text',
+                'text', 'text', 'text', 'datetime',
+            ],
+            'rows' => $rows,
+            'totals' => [
+                'Total',
+                count($rows).' pesanan/reservasi',
+                '', '', '', '', '', '',
+            ],
+            'notes' => [
+                'Satu baris per pesanan tiket atau reservasi, bukan per percobaan pembayaran.',
+                'Status administratif yang menunjukkan pembatalan, kedaluwarsa atau penolakan memiliki prioritas atas status pembayaran. Percobaan QRIS terakhir ditampilkan terpisah.',
+                'Status gagal, kedaluwarsa, ditolak dan dibatalkan bukan status yang sama. Penolakan bukti bayar yang masih dapat diunggah ulang tidak dianggap pembatalan.',
+                'Jika transaksi telah berhasil dibayar, metode pembayarannya bukan QRIS, atau percobaan QRIS terbaru masih aktif, kegagalan percobaan QRIS sebelumnya tidak dianggap pembatalan aktif.',
+                'Waktu pembaruan (updated_at) adalah pendekatan periode, bukan timestamp kejadian pembatalan yang pasti. Laporan bukan riwayat lengkap setiap perubahan status.',
+                'Laporan ini tidak membuktikan refund atau pengembalian dana dan tidak mencantumkan identitas pribadi.',
+            ],
+        ];
+    }
+
+    private function cancellationRecords(
+        Connection $db,
+        bool $isReservation,
+        CarbonImmutable $start,
+        CarbonImmutable $end
+    ): array {
+        // All table and column names below are application constants, not input.
+        $orderTable = $isReservation ? 'facility_reservations' : 'ticket_orders';
+        $paymentTable = $isReservation ? 'facility_reservation_payments' : 'ticket_payments';
+        $attemptTable = $isReservation
+            ? 'facility_reservation_payment_attempts'
+            : 'ticket_payment_gateway_attempts';
+        $paymentOrderKey = $isReservation
+            ? 'facility_reservation_id'
+            : 'ticket_order_id';
+        $attemptPaymentKey = $isReservation
+            ? 'facility_reservation_payment_id'
+            : 'ticket_payment_id';
+        $recordStatus = $isReservation ? 'o.administrative_status' : 'o.status';
+        $recordTerminal = $isReservation
+            ? "('cancelled', 'expired', 'rejected')"
+            : "('cancelled', 'expired')";
+        $paymentTerminal = "('cancelled', 'expired', 'failed')";
+        $recordCode = $isReservation
+            ? 'o.invoice_number'
+            : 'COALESCE(o.transaction_number, CAST(o.code AS text))';
+
+        $latestAttempts = $db->table($attemptTable)
+            ->selectRaw($attemptPaymentKey.', MAX(id) AS latest_id')
+            ->groupBy($attemptPaymentKey);
+
+        // A terminal record status is authoritative for the record itself.
+        // Otherwise only outstanding records can have an active payment issue.
+        $outstanding = "$recordStatus NOT IN ('paid', 'confirmed', 'completed')
+            AND COALESCE(p.status, '') <> 'paid'";
+
+        $recordCondition = "$recordStatus IN $recordTerminal";
+        $paymentCondition = "($outstanding) AND p.status IN $paymentTerminal";
+        $attemptCondition = "($outstanding) AND p.method = 'qris' AND a.status IN $paymentTerminal";
+
+        $base = $db->table($orderTable.' as o')
+            ->leftJoin(
+                $paymentTable.' as p',
+                'p.'.$paymentOrderKey,
+                '=',
+                'o.id'
+            )
+            ->leftJoinSub(
+                $latestAttempts,
+                'latest',
+                fn ($join) => $join->on('latest.'.$attemptPaymentKey, '=', 'p.id')
+            )
+            ->leftJoin($attemptTable.' as a', 'a.id', '=', 'latest.latest_id')
+            ->selectRaw("$recordCode AS record_code")
+            ->selectRaw("$recordStatus AS record_status")
+            ->addSelect(['p.status as payment_status', 'a.status as attempt_status'])
+            ->selectRaw(
+                "CASE
+                    WHEN $recordCondition THEN $recordStatus
+                    WHEN $paymentCondition THEN p.status
+                    WHEN $attemptCondition THEN a.status
+                 END AS report_status"
+            )
+            ->selectRaw(
+                "CASE
+                    WHEN $recordCondition THEN 'record'
+                    WHEN $paymentCondition THEN 'payment'
+                    WHEN $attemptCondition THEN 'attempt'
+                 END AS report_source"
+            )
+            ->selectRaw(
+                "CASE
+                    WHEN $recordCondition THEN o.updated_at
+                    WHEN $paymentCondition THEN p.updated_at
+                    WHEN $attemptCondition THEN a.updated_at
+                 END AS source_updated_at"
+            );
+
+        $records = $db->query()
+            ->fromSub($base, 'status_report')
+            ->whereNotNull('report_status')
+            ->where('source_updated_at', '>=', $start)
+            ->where('source_updated_at', '<', $end)
+            ->get();
+
+        return $records->map(fn ($record) => [
+            (string) $record->record_code,
+            $isReservation ? 'Reservasi' : 'Tiket',
+            $this->cancellationStatusLabel($record->record_status),
+            $this->cancellationStatusLabel($record->payment_status),
+            $this->cancellationStatusLabel($record->attempt_status),
+            $this->cancellationStatusLabel($record->report_status),
+            match ($record->report_source) {
+                'record' => $isReservation ? 'Status Reservasi' : 'Status Pesanan',
+                'payment' => 'Status Pembayaran',
+                'attempt' => 'Percobaan QRIS Terakhir',
+            },
+            $this->wib($record->source_updated_at),
+        ])->all();
+    }
+
+    private function cancellationStatusLabel(?string $status): string
+    {
+        return match ($status) {
+            null => '—',
+            'pending_payment' => 'Menunggu Pembayaran',
+            'rejected' => 'Ditolak',
+            'initiating', 'creating' => 'Sedang Dibuat',
+            default => $this->statusLabel($status),
+        };
     }
 
     private function money(mixed $value): string

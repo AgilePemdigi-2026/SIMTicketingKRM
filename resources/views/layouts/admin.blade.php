@@ -68,7 +68,7 @@
         [
             'label' => 'Manajemen Reservasi',
             'route' => 'admin.reservasi.preview',
-            'active' => 'admin.reservasi.preview*',
+            'active' => 'admin.reservasi.*',
             'icon' => 'calendar',
         ],
         [
