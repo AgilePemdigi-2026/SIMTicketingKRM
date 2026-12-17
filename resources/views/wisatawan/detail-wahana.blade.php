@@ -35,20 +35,39 @@
                 <div class="mt-5 space-y-3">
                     <section class="border border-[#D6E1DA] bg-white px-5 py-5 sm:px-6" aria-labelledby="wahana-harga-title">
                         <h2 id="wahana-harga-title" class="text-xs font-bold uppercase tracking-[0.08em] text-[#17392E] sm:text-[13px]">
-                            Harga
+                            Pilihan Tiket Terkait
                         </h2>
-                        <p class="mt-2 text-[13px] leading-6 text-[#64786D] sm:text-[14px]">
-                            {{ $wahana['harga_detail'] }}
-                        </p>
-                    </section>
-
-                    <section class="border border-[#D6E1DA] bg-white px-5 py-5 sm:px-6" aria-labelledby="wahana-ketentuan-title">
-                        <h2 id="wahana-ketentuan-title" class="text-xs font-bold uppercase tracking-[0.08em] text-[#17392E] sm:text-[13px]">
-                            Ketentuan Penggunaan
-                        </h2>
-                        <p class="mt-2 text-[13px] leading-6 text-[#64786D] sm:text-[14px]">
-                            {{ $wahana['ketentuan'] }}
-                        </p>
+                        @forelse ($wahana['pilihan_tiket'] as $tiket)
+                            <div class="border-b border-[#E5EBE7] py-4 last:border-b-0">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <strong class="text-sm text-[#17392E]">{{ $tiket['nama'] }}</strong>
+                                    <span class="bg-[#E9F0EB] px-2 py-1 text-xs font-semibold text-[#355746]">
+                                        {{ $tiket['kategori'] }}
+                                    </span>
+                                </div>
+                                <p class="mt-1 text-xs text-[#64786D]">
+                                    {{ $tiket['jenis_wisatawan'] }}
+                                    @if ($tiket['akses_masuk'] === true) · Termasuk akses masuk kawasan
+                                    @elseif ($tiket['akses_masuk'] === false) · Tidak termasuk tiket masuk
+                                    @endif
+                                </p>
+                                @if ($tiket['wahana'])
+                                    <p class="mt-1 text-xs text-[#64786D]">Wahana: {{ $tiket['wahana'] }}</p>
+                                @endif
+                                <div class="mt-2 flex flex-wrap gap-4 text-sm font-semibold text-[#17523B]">
+                                    <span>Dewasa {{ $tiket['dewasa'] }}</span>
+                                    <span>Anak {{ $tiket['anak'] }}</span>
+                                </div>
+                                @if ($tiket['ketentuan'])
+                                    <p class="mt-2 text-xs leading-5 text-[#64786D]">Ketentuan: {{ $tiket['ketentuan'] }}</p>
+                                @endif
+                                @unless ($tiket['tersedia'])
+                                    <p class="mt-1 text-xs text-[#A15A42]">Kuota tiket habis</p>
+                                @endunless
+                            </div>
+                        @empty
+                            <p class="mt-2 text-sm text-[#64786D]">Belum ada tiket aktif untuk wahana ini.</p>
+                        @endforelse
                     </section>
 
                     <section class="border border-[#D6E1DA] bg-white px-5 py-5 sm:px-6" aria-labelledby="wahana-jam-title">
@@ -82,11 +101,11 @@
             </section>
         </div>
 
-        {{-- Pembelian tiket belum aktif: belum ada route Naufal / tabel final Dana. --}}
+        {{-- Tarif dasar hanya informasi; pembelian tetap menggunakan produk tiket. --}}
         <aside class="border-t-[5px] border-[#A1C977] bg-white p-5 sm:p-6 lg:sticky lg:top-6"
                aria-labelledby="detail-harga-title">
             <h2 id="detail-harga-title" class="mb-5 text-[12px] font-bold uppercase tracking-[0.12em] text-[#17392E]">
-                Detail Harga
+                Tarif Dasar Wahana
             </h2>
 
             @if ($wahana['harga'])
@@ -94,14 +113,14 @@
                     {{ $wahana['harga'] }}
                 </p>
                 <p class="mt-1 text-[13px] text-[#718079]">
-                    {{ $wahana['harga_satuan'] }}
+                    Tarif acuan; harga jual mengikuti pilihan produk tiket.
                 </p>
             @else
-                <p class="text-[17px] font-semibold leading-6 text-[#064631]">Harga belum tersedia</p>
+                <p class="text-[17px] font-semibold leading-6 text-[#064631]">Tarif dasar belum diatur</p>
                 <p class="mt-2 text-[13px] leading-5 text-[#718079]">Menunggu data harga dari Admin.</p>
             @endif
 
-        @if ($wahana['harga'])
+        @if ($wahana['tiket_tersedia'] && auth()->user()?->role === 'wisatawan')
             <a
                 href="{{ route('ticket-purchase.index') }}"
                 class="mt-5 flex min-h-11 w-full items-center
@@ -126,7 +145,7 @@
                     px-3 py-3 text-[13px] font-bold text-white
                     opacity-65"
             >
-                Tiket Belum Tersedia
+                {{ $wahana['tiket_tersedia'] ? 'Pembelian melalui akun wisatawan' : 'Tiket Belum Tersedia' }}
             </button>
         @endif
 

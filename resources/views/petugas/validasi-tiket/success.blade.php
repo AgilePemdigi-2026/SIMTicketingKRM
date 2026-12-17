@@ -47,6 +47,9 @@
         <dl class="checkin-details">
             <div><dt>Nama Pengunjung</dt><dd>{{ $ticket->visitor?->name ?? '-' }}</dd></div>
             <div><dt>Jenis Tiket</dt><dd>{{ $ticket->item?->ticket_name ?? '-' }}</dd></div>
+                        @if ($ticket->item?->accessDescription())
+                            <div><dt>Hak Akses</dt><dd>{{ $ticket->item->accessDescription() }}</dd></div>
+                        @endif
             <div><dt>Jumlah Tiket</dt><dd>1 tiket dari {{ $order?->issuedTickets?->count() ?? 1 }} ({{ $ticket->visitor?->age_category === 'adult' ? 'Dewasa' : ($ticket->visitor?->age_category === 'child' ? 'Anak' : 'Pengunjung') }})</dd></div>
             <div><dt>Waktu Check-In</dt><dd>{{ $ticket->used_at?->timezone('Asia/Jakarta')->format('d M Y, H:i') ?? '-' }} WIB</dd></div>
             <div><dt>Nama Petugas</dt><dd>{{ $staffName }}</dd></div>

@@ -7,10 +7,9 @@
     $kategoriTiketSaatIni = old('kategori_tiket', $daftarTiket->kategori_tiket);
     $kategoriWisatawanSaatIni = old('kategori_wisatawan', $daftarTiket->kategori_wisatawan);
 
-    $wahanaTerpilih = old(
-        'wahana_ids',
-        $daftarTiket->daftarWahana->pluck('id_wahana')->all()
-    );
+    $wahanaTerpilih = old('wahana_selection_present')
+        ? old('wahana_ids', [])
+        : $daftarTiket->includedWahana()->pluck('id_wahana')->all();
 @endphp
 
 <div class="max-w-[1400px]">
@@ -118,7 +117,7 @@
                         {{-- Pertahankan kategori lama bila berbeda dari opsi form --}}
                         @if (
                             $kategoriTiketSaatIni &&
-                            !in_array($kategoriTiketSaatIni, ['Tiket Masuk', 'Tiket Wahana'])
+                            !in_array($kategoriTiketSaatIni, ['Tiket Masuk', 'Tiket Wahana', 'Tiket Terusan'])
                         )
                             <option value="{{ $kategoriTiketSaatIni }}" selected>
                                 {{ $kategoriTiketSaatIni }}
@@ -137,6 +136,11 @@
                             {{ $kategoriTiketSaatIni == 'Tiket Wahana' ? 'selected' : '' }}
                         >
                             Tiket Wahana
+                        </option>
+
+                        <option value="Tiket Terusan"
+                            {{ $kategoriTiketSaatIni == 'Tiket Terusan' ? 'selected' : '' }}>
+                            Tiket Terusan
                         </option>
                     </select>
 
@@ -289,6 +293,7 @@
             </div>
 
             {{-- PILIH WAHANA --}}
+            <input type="hidden" name="wahana_selection_present" value="1">
             <fieldset class="border border-[#DBE7DE] bg-[#FAFCFA] p-4 sm:p-5">
 
                 <legend class="px-2 text-xs font-bold uppercase tracking-[0.07em] text-[#294A3C]">
@@ -296,10 +301,12 @@
                 </legend>
 
                 <p class="mb-4 text-xs leading-6 text-[#829589]">
-                    Centang wahana yang termasuk dalam tiket.
-                    Wahana yang sudah terhubung akan tercentang otomatis.
-                    Tiket masuk saja boleh tanpa wahana.
+                    Tiket Masuk tidak menyertakan wahana. Tiket Wahana hanya untuk akses wahana.
+                    Tiket Terusan sudah termasuk akses masuk kawasan dan minimal satu wahana.
+                    Ubah kategori tiket lama jika masih memiliki relasi wahana.
                 </p>
+
+                <p id="wahana-category-hint" class="mb-3 text-xs font-semibold text-[#415C4D]" aria-live="polite"></p>
 
                 <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
 
@@ -336,6 +343,10 @@
 
                             <span class="text-sm text-[#355746]">
                                 {{ $item->nama_wahana }}
+                                <span class="ml-2 text-xs text-[#718076]">
+                                    {{ $item->harga > 0 ? 'Tarif dasar Rp ' . number_format($item->harga, 0, ',', '.') : 'Tarif dasar belum diatur' }}
+                                    @if ((int) $item->status_aktif !== 1) · Nonaktif @endif
+                                </span>
                             </span>
 
                         </label>
@@ -421,6 +432,8 @@
             'input[name="wahana_ids[]"]'
         );
 
+        const category = document.getElementById('kategori_tiket');
+        const hint = document.getElementById('wahana-category-hint');
         const wahanaCount = document.getElementById('wahana-count');
         const clearWahanaButton = document.getElementById('clear-wahana');
 
@@ -430,6 +443,17 @@
             ).length;
 
             wahanaCount.textContent = total + ' wahana dipilih';
+            const entryOnly = category.value === 'Tiket Masuk';
+            const rideTicket = ['Tiket Wahana', 'Tiket Terusan'].includes(category.value);
+
+            // Jangan menghapus hak akses tiket lama secara diam-diam.
+            // Admin harus mengosongkan pilihan atau mengganti kategori.
+            wahanaCheckboxes.forEach(checkbox => {
+                checkbox.disabled = entryOnly && !checkbox.checked;
+            });
+            hint.textContent = entryOnly
+                ? (total > 0 ? 'Batalkan semua pilihan wahana sebelum menyimpan Tiket Masuk.' : 'Tiket Masuk: tanpa wahana.')
+                : (rideTicket ? 'Pilih minimal satu wahana.' : 'Pilih kategori tiket terlebih dahulu.');
         }
 
         wahanaCheckboxes.forEach(function (checkbox) {
@@ -444,6 +468,7 @@
             updateWahanaCount();
         });
 
+        category.addEventListener('change', updateWahanaCount);
         updateWahanaCount();
     })();
 </script>

@@ -148,6 +148,7 @@ class TiketCrudTest extends TestCase
 
         $this->actingAs($admin)
             ->post(route('admin.daftar-tiket.store'), $this->dataTiket([
+                'kategori_tiket' => 'Tiket Wahana',
                 'wahana_ids' => [999999],
             ]))
             ->assertSessionHasErrors(['wahana_ids.0']);

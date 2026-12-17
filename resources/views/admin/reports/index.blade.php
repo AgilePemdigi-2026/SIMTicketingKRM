@@ -52,7 +52,7 @@
         [
             'key' => 'attractions',
             'title' => 'Laporan Penjualan Tiket Wahana',
-            'description' => 'Rekap tiket wahana yang telah dibayar',
+            'description' => 'Rekap tiket wahana dan terusan yang telah dibayar',
             'icon' => 'bike',
         ],
         [

@@ -213,6 +213,11 @@
                         </div>
                         <div class="value">
                             {{ $ticket->item->ticket_name }}
+                            @if ($ticket->item->accessDescription())
+                                <div style="font-size: 11px; line-height: 1.5; margin-top: 5px;">
+                                    {{ $ticket->item->accessDescription() }}
+                                </div>
+                            @endif
                         </div>
                     </td>
                 </tr>

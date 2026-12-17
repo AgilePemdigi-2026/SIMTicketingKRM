@@ -11,7 +11,7 @@
 .purchase-steps li[aria-current]{color:var(--color-primary);font-weight:700}
 .purchase-heading{margin-bottom:24px}.purchase-heading h1:not(.krm-page-title){display:inline-block;font-size:26px;font-weight:700;margin:0 0 12px}.purchase-heading h1:not(.krm-page-title):after{content:'';display:block;background:var(--color-accent);height:3px;width:100%;margin-top:12px}
 .purchase-heading p,.purchase-ticket-types p{color:var(--color-muted);line-height:1.7;margin-top:8px}
-.purchase-ticket-types{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:24px}
+.purchase-ticket-types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-bottom:24px}
 .purchase-page h2{font-size:14px;font-weight:700;margin:0 0 18px}
 .purchase-ticket-types h2{margin-bottom:0}.purchase-ticket-types .purchase-type[aria-pressed="true"]{border:1px solid var(--color-secondary);box-shadow:inset 3px 0 var(--color-secondary)}
 .purchase-page .krm-card{border-radius:0}.purchase-fields{margin-bottom:20px}.purchase-fields>h2,.purchase-summary>h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;border-bottom:1px solid var(--color-border);padding-bottom:16px;margin-bottom:24px}.purchase-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}

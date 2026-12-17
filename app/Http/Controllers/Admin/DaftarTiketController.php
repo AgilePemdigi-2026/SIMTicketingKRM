@@ -13,7 +13,7 @@ class DaftarTiketController extends Controller
 {
     public function index()
     {
-        $daftarTiket = DaftarTiket::with('daftarWahana')
+        $daftarTiket = DaftarTiket::with(['wahana', 'daftarWahana'])
             ->orderBy('id_tiket', 'desc')
             ->get();
 
@@ -48,7 +48,7 @@ class DaftarTiketController extends Controller
 
     public function edit(DaftarTiket $daftarTiket)
     {
-        $daftarTiket->load('daftarWahana');
+        $daftarTiket->load(['wahana', 'daftarWahana']);
         $wahana = Wahana::orderBy('nama_wahana')->get();
 
         return view(
@@ -79,7 +79,11 @@ class DaftarTiketController extends Controller
     private function validateTiket(Request $request): array
     {
         return $request->validate([
-            'wahana_ids' => ['nullable', 'array'],
+            'wahana_ids' => [
+                'nullable', 'array', 'list',
+                'prohibited_if:kategori_tiket,'.DaftarTiket::KATEGORI_MASUK,
+                'required_if:kategori_tiket,'.DaftarTiket::KATEGORI_WAHANA.','.DaftarTiket::KATEGORI_TERUSAN,
+            ],
             'wahana_ids.*' => [
                 'integer',
                 'distinct',
@@ -88,7 +92,7 @@ class DaftarTiketController extends Controller
             'nama_tiket' => 'required|string|max:100',
             'kategori_tiket' => [
                 'required',
-                Rule::in(['Tiket Masuk', 'Tiket Wahana']),
+                Rule::in(DaftarTiket::KATEGORI),
             ],
             'kuota' => 'required|integer|min:0',
             'kategori_wisatawan' => [
@@ -99,6 +103,9 @@ class DaftarTiketController extends Controller
             'harga_anak' => 'required|numeric|min:0',
             'status_aktif' => 'required|integer|in:0,1',
             'ketentuan' => 'nullable|string',
+        ], [
+            'wahana_ids.prohibited_if' => 'Tiket Masuk hanya untuk akses kawasan. Batalkan pilihan wahana atau pilih Tiket Terusan.',
+            'wahana_ids.required_if' => 'Pilih minimal satu wahana untuk Tiket Wahana atau Tiket Terusan.',
         ]);
     }
 

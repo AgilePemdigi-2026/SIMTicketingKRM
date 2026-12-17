@@ -174,7 +174,7 @@
     }
     function renderGroups() {
         const choices = available();
-        for (const [group,id] of [['masuk','entry-ticket-names'],['wahana','ride-ticket-names'],['lainnya','other-ticket-names']]) {
+        for (const [group,id] of [['masuk','entry-ticket-names'],['wahana','ride-ticket-names'],['terusan','pass-ticket-names'],['lainnya','other-ticket-names']]) {
             const list=byId(id),button=list.closest('button');
             const groupTickets=choices.filter(ticket=>ticket.group===group);
             list.replaceChildren();
@@ -233,6 +233,7 @@
                 if (!ticket) {details.textContent='Pilih tiket untuk melihat tarif, ketentuan, dan wahana.';return;}
                 const prices=rate(ticket);
                 details.textContent=`Dewasa ${money.format(cents(prices.adult_price)/100)} · Anak ${money.format(cents(prices.child_price)/100)} · Kuota tersedia: ${ticket.available_quota}`
+                    +(ticket.includes_entry===true?' · Termasuk akses masuk kawasan':ticket.includes_entry===false?' · Tidak termasuk tiket masuk':'')
                     +(ticket.wahana.length?` · Wahana: ${ticket.wahana.map(wahana=>wahana.name).join(', ')}`:'')
                     +(ticket.terms?` · Ketentuan: ${ticket.terms}`:'');
             }

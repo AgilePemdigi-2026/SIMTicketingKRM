@@ -64,6 +64,7 @@ class TicketPurchaseService
                 'ticket_reference' => $ticket['reference'],
                 'ticket_name' => $ticket['name'],
                 'ticket_category' => $ticket['category'],
+                'access_snapshot' => $ticket['access_snapshot'] ?? null,
                 'adult_quantity' => $adultQuantity,
                 'child_quantity' => $childQuantity,
                 'adult_unit_price' => TicketMoney::decimal($adultPrice),

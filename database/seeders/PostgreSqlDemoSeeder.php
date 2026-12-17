@@ -86,7 +86,7 @@ class PostgreSqlDemoSeeder extends Seeder
                     'id_tiket' => 4,
                     'id_wahana' => 2,
                     'nama_tiket' => 'Tiket Terusan 1',
-                    'kategori_tiket' => 'Tiket Masuk',
+                    'kategori_tiket' => 'Tiket Terusan',
                     'kuota' => 10,
                     'kategori_wisatawan' => 'Domestik (WNI)',
                     'harga_dewasa' => 15000,

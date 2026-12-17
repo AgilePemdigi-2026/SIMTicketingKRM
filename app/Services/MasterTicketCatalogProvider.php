@@ -15,27 +15,25 @@ class MasterTicketCatalogProvider implements TicketCatalogProvider
         $this->database->connection();
 
         return DaftarTiket::with(['wahana', 'daftarWahana'])->where('status_aktif', 1)
-            ->orderBy('id_tiket')->get()->map(function (DaftarTiket $ticket) {
+            ->orderBy('id_tiket')->get()->filter(fn (DaftarTiket $ticket) => $ticket->canBeSold())->map(function (DaftarTiket $ticket) {
                 $type = $this->visitorType($ticket->kategori_wisatawan);
+                $access = $ticket->accessSnapshot();
 
                 return [
                     'reference' => 'master:'.$ticket->id_tiket,
                     'name' => $ticket->nama_tiket,
                     'category' => $ticket->kategori_tiket,
-                    'group' => $this->purchaseGroup($ticket->kategori_tiket),
+                    'group' => $ticket->purchaseGroup(),
                     'available_quota' => (int) $ticket->kuota,
                     'terms' => $ticket->ketentuan,
                     'rates' => $type === null ? [] : [[
                         'visitor_type' => $type, 'adult_price' => $ticket->harga_dewasa,
                         'child_price' => $ticket->harga_anak,
                     ]],
-                    'wahana' => $ticket->daftarWahana->when($ticket->wahana !== null,
-                        fn ($items) => $items->push($ticket->wahana))
-                        ->unique('id_wahana')->map(fn ($wahana) => [
-                            'id' => $wahana->id_wahana, 'name' => $wahana->nama_wahana,
-                        ])->values()->all(),
+                    'wahana' => $access['wahana'],
+                    'includes_entry' => $access['includes_entry'],
                 ];
-            })->all();
+            })->values()->all();
     }
 
     public function find(string $reference, string $visitorType, string $visitDate): ?array
@@ -45,7 +43,7 @@ class MasterTicketCatalogProvider implements TicketCatalogProvider
             || (strlen($matches[1]) === 19 && strcmp($matches[1], (string) PHP_INT_MAX) > 0)) {
             return null;
         }
-        $ticket = DaftarTiket::find($matches[1]);
+        $ticket = DaftarTiket::with(['wahana', 'daftarWahana'])->find($matches[1]);
         if ($ticket === null || $this->visitorType($ticket->kategori_wisatawan) !== $visitorType) {
             return null;
         }
@@ -53,21 +51,13 @@ class MasterTicketCatalogProvider implements TicketCatalogProvider
         return [
             'reference' => 'master:'.$ticket->id_tiket,
             'name' => $ticket->nama_tiket, 'category' => $ticket->kategori_tiket,
-            'group' => $this->purchaseGroup($ticket->kategori_tiket),
+            'group' => $ticket->purchaseGroup(),
             'available_quota' => (int) $ticket->kuota,
             'terms' => $ticket->ketentuan,
-            'is_active' => (int) $ticket->status_aktif === 1,
+            'is_active' => $ticket->canBeSold(),
+            'access_snapshot' => $ticket->accessSnapshot(),
             'adult_price' => $ticket->harga_dewasa, 'child_price' => $ticket->harga_anak,
         ];
-    }
-
-    private function purchaseGroup(string $category): string
-    {
-        return match (mb_strtolower(trim($category))) {
-            'tiket masuk', 'reguler' => 'masuk',
-            'tiket wahana', 'wahana' => 'wahana',
-            default => 'lainnya',
-        };
     }
 
     private function visitorType(string $label): ?string

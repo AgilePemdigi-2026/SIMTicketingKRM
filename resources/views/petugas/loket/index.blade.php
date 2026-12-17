@@ -217,6 +217,10 @@
                         <div class="counter-choice" role="group" aria-label="Kategori tiket">
                             <button type="button" class="counter-tab is-active" data-ticket-tab="masuk" aria-pressed="true">Tiket Masuk</button>
                             <button type="button" class="counter-tab" data-ticket-tab="wahana" aria-pressed="false">Tiket Wahana</button>
+                            <button type="button" class="counter-tab" data-ticket-tab="terusan" aria-pressed="false">Tiket Terusan</button>
+                            @if (collect($tickets)->contains('group', 'lainnya'))
+                                <button type="button" class="counter-tab" data-ticket-tab="lainnya" aria-pressed="false">Lainnya</button>
+                            @endif
                         </div>
                         <div class="counter-table-scroller">
                             <table class="counter-table">
@@ -231,7 +235,7 @@
                                 <tbody id="counter-ticket-list">
                                     @foreach ($tickets as $ticket)
                                         @php
-                                            $category = str_contains(strtolower((string) ($ticket['category'] ?? '')), 'wahana') ? 'wahana' : 'masuk';
+                                            $category = $ticket['group'] ?? 'lainnya';
                                         @endphp
                                         @foreach ($ticket['rates'] ?? [] as $rate)
                                             @php
@@ -245,6 +249,14 @@
                                                 <td>
                                                     <strong>{{ $ticket['name'] }}</strong>
                                                     <div class="counter-help">Kuota: {{ $ticket['available_quota'] ?? '-' }}</div>
+                                                    @if (($ticket['includes_entry'] ?? null) === true)
+                                                        <div class="counter-help">Termasuk akses masuk kawasan</div>
+                                                    @elseif (($ticket['includes_entry'] ?? null) === false)
+                                                        <div class="counter-help">Tidak termasuk tiket masuk</div>
+                                                    @endif
+                                                    @if (!empty($ticket['wahana']))
+                                                        <div class="counter-help">Wahana: {{ collect($ticket['wahana'])->pluck('name')->implode(', ') }}</div>
+                                                    @endif
                                                 </td>
                                                 <td data-price>{{ is_numeric($adultPrice) ? 'Rp ' . number_format((float) $adultPrice, 0, ',', '.') : '-' }}</td>
                                                 <td data-price>{{ is_numeric($childPrice) ? 'Rp ' . number_format((float) $childPrice, 0, ',', '.') : '-' }}</td>

@@ -112,8 +112,8 @@ class CategorizedReportService
             ->where('p.paid_at', '>=', $start)
             ->where('p.paid_at', '<', $end)
             ->when($attractionsOnly, fn ($query) => $query->whereRaw(
-                'LOWER(TRIM(i.ticket_category)) IN (?, ?)',
-                ['tiket wahana', 'wahana']
+                'LOWER(TRIM(i.ticket_category)) IN (?, ?, ?, ?)',
+                ['tiket wahana', 'wahana', 'tiket terusan', 'terusan']
             ))
             ->selectRaw(
                 'i.ticket_name,
@@ -138,11 +138,11 @@ class CategorizedReportService
 
         return [
             'description' => $attractionsOnly
-                ? 'Penjualan tiket kategori wahana berdasarkan pembayaran lunas.'
+                ? 'Penjualan tiket wahana dan terusan berdasarkan pembayaran lunas.'
                 : 'Penjualan tiket berdasarkan pembayaran lunas.',
             'basis' => 'Tanggal pembayaran lunas (WIB)',
             'columns' => [
-                $attractionsOnly ? 'Jenis Tiket Wahana' : 'Jenis Tiket',
+                $attractionsOnly ? 'Jenis Tiket Wahana / Terusan' : 'Jenis Tiket',
                 'Dewasa',
                 'Anak',
                 'Total Tiket',
@@ -163,8 +163,8 @@ class CategorizedReportService
                 'Hanya pesanan dengan pembayaran lunas.',
                 'Nominal menggunakan subtotal item tiket.',
                 ...($attractionsOnly ? [
-                    'Menggunakan kategori historis Tiket Wahana atau Wahana yang tersimpan pada item pesanan.',
-                    'Jumlah dihitung per jenis tiket, bukan pemakaian aktual per wahana. Paket tidak dipecah atau dihitung berulang per wahana.',
+                    'Menggunakan kategori historis Tiket Wahana dan Tiket Terusan yang tersimpan pada item pesanan (termasuk label lama Wahana/Terusan).',
+                    'Jumlah dihitung per jenis tiket, bukan pemakaian aktual per wahana. Paket dicatat sekali dengan nominal penuh, bukan alokasi pendapatan per wahana.',
                 ] : []),
             ],
         ];

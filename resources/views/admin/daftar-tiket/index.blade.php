@@ -103,7 +103,7 @@
 
                             {{-- WAHANA TERKAIT --}}
                             <td class="max-w-[170px] px-4 py-4 leading-5">
-                                @forelse ($item->daftarWahana as $wahanaItem)
+                                @forelse ($item->includedWahana() as $wahanaItem)
                                     {{ $wahanaItem->nama_wahana }}@if (!$loop->last), @endif
                                 @empty
                                     <span class="text-[#96A59A]">-</span>

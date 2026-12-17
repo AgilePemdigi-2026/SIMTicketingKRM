@@ -41,6 +41,7 @@
             <div class="purchase-ticket-types" role="group" aria-label="Kelompok tiket">
                 <button type="button" class="krm-card purchase-type" data-group="masuk" aria-pressed="true"><h2>Tiket Masuk</h2><ul id="entry-ticket-names" class="purchase-muted"></ul></button>
                 <button type="button" class="krm-card purchase-type" data-group="wahana" aria-pressed="false"><h2>Tiket Wahana</h2><ul id="ride-ticket-names" class="purchase-muted"></ul></button>
+                <button type="button" class="krm-card purchase-type" data-group="terusan" aria-pressed="false"><h2>Tiket Terusan</h2><ul id="pass-ticket-names" class="purchase-muted"></ul></button>
                 <button type="button" class="krm-card purchase-type" data-group="lainnya" aria-pressed="false" hidden><h2>Lainnya</h2><ul id="other-ticket-names" class="purchase-muted"></ul></button>
             </div>
             <div class="krm-card purchase-fields">

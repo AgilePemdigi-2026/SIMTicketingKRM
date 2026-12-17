@@ -499,6 +499,7 @@ class AdminCategorizedReportTest extends PostgresTicketTestCase
 
         $addItem($this->createPaidOrder('50000.00'), 'Paket Wahana', 'Tiket Wahana', 2, 1, '50000.00');
         $addItem($this->createPaidOrder('30000.00'), 'Sepeda Air', ' Wahana ', 1, 1, '30000.00');
+        $addItem($this->createPaidOrder('85000.00'), 'Terusan Air', 'Tiket Terusan', 1, 1, '85000.00');
         $addItem($this->createPaidOrder('20000.00'), 'Tiket Masuk', 'Reguler', 1, 0, '20000.00');
         $addItem($this->createOrder(['total' => '20000.00']), 'Belum Lunas', 'Tiket Wahana', 1, 0, '20000.00');
         $addItem(
@@ -513,13 +514,15 @@ class AdminCategorizedReportTest extends PostgresTicketTestCase
         $this->assertSame([
             ['Paket Wahana', 2, 1, 3, '50000.00'],
             ['Sepeda Air', 1, 1, 2, '30000.00'],
+            ['Terusan Air', 1, 1, 2, '85000.00'],
         ], $report['rows']);
-        $this->assertSame(['Total', 3, 2, 5, '80000.00'], $report['totals']);
+        $this->assertSame(['Total', 4, 3, 7, '165000.00'], $report['totals']);
 
         $this->withWorkbook($this->excel($filters), function ($book) {
             $sheet = $book->getActiveSheet();
             $this->assertSame('Paket Wahana', $sheet->getCell('A7')->getValue());
-            $this->assertNumericCell($sheet, 'E9', '80000.00');
+            $this->assertSame('Terusan Air', $sheet->getCell('A9')->getValue());
+            $this->assertNumericCell($sheet, 'E10', '165000.00');
         });
         $this->assertPdfResponse($this->pdf($filters), 'laporan-attractions-20261124-20261124.pdf');
     }

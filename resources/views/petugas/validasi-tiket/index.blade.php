@@ -223,6 +223,9 @@
                         <div><dt>Kode Booking</dt><dd>{{ $order?->code ?? '-' }}</dd></div>
                         <div><dt>Kode E-Tiket</dt><dd>{{ $ticket->ticket_code }}</dd></div>
                         <div><dt>Jenis Tiket</dt><dd>{{ $ticket->item?->ticket_name ?? '-' }}</dd></div>
+                        @if ($ticket->item?->accessDescription())
+                            <div><dt>Hak Akses</dt><dd>{{ $ticket->item->accessDescription() }}</dd></div>
+                        @endif
                         <div><dt>Jumlah Tiket</dt><dd>{{ $order?->issuedTickets?->count() ?? 1 }} tiket</dd></div>
                         <div><dt>Tanggal Kunjungan</dt><dd>{{ $order?->visit_date?->format('d M Y') ?? '-' }}</dd></div>
                         <div><dt>Status Pembayaran</dt><dd>{{ $order?->payment?->status === 'paid' ? 'LUNAS' : 'BELUM LUNAS' }}</dd></div>
